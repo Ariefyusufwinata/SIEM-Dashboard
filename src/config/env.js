@@ -43,25 +43,40 @@ export function loadAppEnv(envFilePath = DEFAULT_ENV_PATH, runtimeEnv = Bun.env)
   };
 }
 
+export function resolveServerConfig(env = loadAppEnv()) {
+  const host = String(env.HOST || '').trim() || '0.0.0.0';
+  const parsedPort = Number.parseInt(String(env.PORT || '').trim(), 10);
+  const port =
+    Number.isFinite(parsedPort) && parsedPort > 0 && parsedPort <= 65535
+      ? parsedPort
+      : 4200;
+
+  return { host, port };
+}
+
 export function buildPublicRuntimeConfig(env = loadAppEnv()) {
-  const rawTheme = env.PUBLIC_DEFAULT_THEME === 'dark' ? 'dark' : 'light';
-  const parsedInterval = Number.parseInt(env.PUBLIC_LIVE_TAIL_INTERVAL_MS || '2500', 10);
+  const rawTheme = String(env.PUBLIC_DEFAULT_THEME || '').trim() === 'dark' ? 'dark' : 'light';
+  const parsedInterval = Number.parseInt(
+    String(env.PUBLIC_LIVE_TAIL_INTERVAL_MS || '').trim() || '2500',
+    10
+  );
   const liveTailIntervalMs =
     Number.isFinite(parsedInterval) && parsedInterval >= 500 ? parsedInterval : 2500;
 
   return {
-    appName: (env.PUBLIC_APP_NAME || '[WARDEN]').trim(),
-    environment: (env.PUBLIC_ENVIRONMENT || 'development').trim(),
+    appName: String(env.PUBLIC_APP_NAME || '').trim() || '[WARDEN]',
+    environment: String(env.PUBLIC_ENVIRONMENT || '').trim() || 'development',
     defaultTheme: rawTheme,
     liveTailIntervalMs,
-    retentionWindow: (env.PUBLIC_RETENTION_WINDOW || '12h').trim(),
-    upstreamConfigured: Boolean((env.SIEM_UPSTREAM_API_URL || '').trim())
+    retentionWindow: String(env.PUBLIC_RETENTION_WINDOW || '').trim() || '12h',
+    upstreamConfigured: Boolean(String(env.SIEM_UPSTREAM_API_URL || '').trim())
   };
 }
 
 export function buildSecurityHeaders(env = loadAppEnv(), extraHeaders = {}) {
   const headers = new Headers(extraHeaders);
-  if (String(env.ENABLE_SECURITY_HEADERS || 'true').toLowerCase() !== 'false') {
+  const flag = String(env.ENABLE_SECURITY_HEADERS || '').trim() || 'true';
+  if (flag.toLowerCase() !== 'false') {
     headers.set(
       'Content-Security-Policy',
       "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"

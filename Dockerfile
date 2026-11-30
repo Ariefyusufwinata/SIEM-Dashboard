@@ -6,18 +6,18 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4200
 
-COPY package.json ./
-COPY src/config ./src/config
-COPY src/css ./src/css
-COPY src/js ./src/js
-COPY src/index.html ./src/index.html
-COPY src/server.js ./src/server.js
+COPY --chown=bun:bun package.json ./
+COPY --chown=bun:bun src/config ./src/config
+COPY --chown=bun:bun src/css ./src/css
+COPY --chown=bun:bun src/js ./src/js
+COPY --chown=bun:bun src/index.html ./src/index.html
+COPY --chown=bun:bun src/server.js ./src/server.js
 
 USER bun
 
 EXPOSE 4200
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD bun -e "fetch('http://127.0.0.1:' + (process.env.PORT || 4200) + '/api/runtime-config').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD bun -e "const p = (process.env.PORT || '').trim() || '4200'; fetch('http://127.0.0.1:' + p + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["bun", "run", "src/server.js"]

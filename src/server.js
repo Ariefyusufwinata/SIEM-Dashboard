@@ -3,7 +3,8 @@ import {
   buildPublicRuntimeConfig,
   buildSecurityHeaders,
   isAuthorized,
-  loadAppEnv
+  loadAppEnv,
+  resolveServerConfig
 } from './config/env.js';
 
 const SRC_ROOT = import.meta.dir;
@@ -44,6 +45,19 @@ function isSensitivePath(pathname) {
 
 export function createFetchHandler(env = loadAppEnv()) {
   return async function fetchHandler(req) {
+    const url = new URL(req.url);
+    const pathname = url.pathname === '/' ? '/index.html' : url.pathname;
+
+    if (pathname === '/health') {
+      return new Response(JSON.stringify({ status: 'ok' }), {
+        status: 200,
+        headers: buildSecurityHeaders(env, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store'
+        })
+      });
+    }
+
     if (!isAuthorized(req, env)) {
       return new Response('Unauthorized', {
         status: 401,
@@ -51,8 +65,12 @@ export function createFetchHandler(env = loadAppEnv()) {
       });
     }
 
-    const url = new URL(req.url);
-    const pathname = url.pathname === '/' ? '/index.html' : url.pathname;
+    if (pathname === '/favicon.ico') {
+      return new Response(null, {
+        status: 204,
+        headers: buildSecurityHeaders(env)
+      });
+    }
 
     if (pathname === '/api/runtime-config') {
       const payload = JSON.stringify(buildPublicRuntimeConfig(env));
@@ -97,8 +115,9 @@ export function createFetchHandler(env = loadAppEnv()) {
 
 if (import.meta.main) {
   const env = loadAppEnv();
-  const host = (env.HOST || '127.0.0.1').trim();
-  const port = Number(env.PORT || 4200);
+  const { host, port } = resolveServerConfig(env);
+  const appName = String(env.PUBLIC_APP_NAME || '').trim() || '[WARDEN]';
+  const appEnv = String(env.PUBLIC_ENVIRONMENT || '').trim() || 'production';
   const server = Bun.serve({
     hostname: host,
     port,
@@ -106,6 +125,6 @@ if (import.meta.main) {
   });
 
   console.log(
-    `${env.PUBLIC_APP_NAME || '[WARDEN]'} SIEM Console (${env.PUBLIC_ENVIRONMENT || 'dev'}) listening on http://${server.hostname}:${server.port}/`
+    `${appName} SIEM Console (${appEnv}) listening on http://${server.hostname}:${server.port}/`
   );
 }

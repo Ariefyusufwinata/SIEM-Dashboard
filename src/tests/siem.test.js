@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
-import { buildPublicRuntimeConfig, loadAppEnv } from '../config/env.js';
+import { buildPublicRuntimeConfig, loadAppEnv, resolveServerConfig } from '../config/env.js';
 import { createFetchHandler } from '../server.js';
 
 const SRC_DIR = join(import.meta.dir, '..');
@@ -73,8 +73,11 @@ describe('WARDEN Clean src/ Layout, .env Security & Anti-Slop Suite', () => {
     expect(indexRes.headers.get('X-Frame-Options')).toBe('DENY');
   });
 
-  it('enforces optional CONSOLE_ACCESS_TOKEN Bearer gate when configured', async () => {
+  it('enforces optional CONSOLE_ACCESS_TOKEN Bearer gate while keeping /health reachable', async () => {
     const handler = createFetchHandler({ CONSOLE_ACCESS_TOKEN: 'soc-operator-token' });
+
+    const healthRes = await handler(new Request('http://127.0.0.1:4200/health'));
+    expect(healthRes.status).toBe(200);
 
     const unauth = await handler(new Request('http://127.0.0.1:4200/'));
     expect(unauth.status).toBe(401);
@@ -85,6 +88,15 @@ describe('WARDEN Clean src/ Layout, .env Security & Anti-Slop Suite', () => {
       })
     );
     expect(auth.status).toBe(200);
+  });
+
+  it('defaults blank HOST and PORT env values safely to 0.0.0.0:4200 for container reverse proxies', () => {
+    expect(resolveServerConfig({ HOST: '', PORT: '' })).toEqual({ host: '0.0.0.0', port: 4200 });
+    expect(resolveServerConfig({ HOST: '   ', PORT: '   ' })).toEqual({ host: '0.0.0.0', port: 4200 });
+    expect(resolveServerConfig({ HOST: '127.0.0.1', PORT: '8080' })).toEqual({
+      host: '127.0.0.1',
+      port: 8080
+    });
   });
 
   it('loads initial [SAMPLE TELEMETRY] dataset with RFC 5737 addresses and valid MITRE IDs', () => {
