@@ -127,8 +127,19 @@ describe('WARDEN Clean src/ Layout, .env Security & Anti-Slop Suite', () => {
     expect(css).toContain('overflow-y: auto');
   });
 
+  it('protects .env in .dockerignore and runs Dockerfile as non-root bun user', () => {
+    const dockerignore = readFileSync(join(REPO_ROOT, '.dockerignore'), 'utf8');
+    const dockerfile = readFileSync(join(REPO_ROOT, 'Dockerfile'), 'utf8');
+    const compose = readFileSync(join(REPO_ROOT, 'docker-compose.yml'), 'utf8');
+
+    expect(dockerignore).toContain('.env');
+    expect(dockerignore).toContain('.env.*');
+    expect(dockerfile).toContain('USER bun');
+    expect(compose).toContain('no-new-privileges:true');
+  });
+
   it('enforces zero em-dash characters across all root and src files (R-02)', () => {
-    const rootFiles = ['.env', '.env.example', 'README.md'];
+    const rootFiles = ['.env', '.env.example', '.dockerignore', 'Dockerfile', 'docker-compose.yml', 'README.md'];
     const srcFiles = [
       'config/env.js',
       'docs/AGENTS.md',

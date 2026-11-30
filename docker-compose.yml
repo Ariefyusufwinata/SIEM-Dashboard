@@ -1,0 +1,20 @@
+services:
+  warden-siem:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: warden-siem-console
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4200
+    ports:
+      - "${HOST:-127.0.0.1}:${PORT:-4200}:4200"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

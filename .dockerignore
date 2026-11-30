@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+.agents
+node_modules
+src/docs
+src/tests
+README.md
+Dockerfile
+docker-compose.yml
+.DS_Store
+Thumbs.db
