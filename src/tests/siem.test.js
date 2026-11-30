@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'bun:test';
+import { existsSync, readFileSync } from 'fs';
+import { join } from 'path';
+import { buildPublicRuntimeConfig, loadAppEnv } from '../config/env.js';
+import { createFetchHandler } from '../server.js';
+
+const SRC_DIR = join(import.meta.dir, '..');
+const REPO_ROOT = join(SRC_DIR, '..');
+
+describe('WARDEN Clean src/ Layout, .env Security & Anti-Slop Suite', () => {
+  it('loads .env automatically and protects it via .gitignore', () => {
+    const gitignore = readFileSync(join(REPO_ROOT, '.gitignore'), 'utf8');
+    expect(gitignore).toContain('.env');
+    expect(gitignore).toContain('!.env.example');
+    expect(existsSync(join(REPO_ROOT, '.env.example'))).toBe(true);
+
+    const loaded = loadAppEnv(undefined, {});
+    expect(loaded.PUBLIC_APP_NAME).toBe('[WARDEN]');
+    expect(loaded.PORT).toBe('4200');
+  });
+
+  it('isolates server-only secrets from /api/runtime-config public payload', async () => {
+    const mockEnv = {
+      PUBLIC_APP_NAME: '[WARDEN-STAGE]',
+      PUBLIC_ENVIRONMENT: 'staging',
+      PUBLIC_DEFAULT_THEME: 'light',
+      PUBLIC_LIVE_TAIL_INTERVAL_MS: '4000',
+      PUBLIC_RETENTION_WINDOW: '24h',
+      SIEM_UPSTREAM_API_URL: 'https://siem-collector.internal:8443',
+      SIEM_INGEST_API_KEY: 'top-secret-ingest-key-999',
+      CONSOLE_ACCESS_TOKEN: ''
+    };
+
+    const cfg = buildPublicRuntimeConfig(mockEnv);
+    expect(cfg.appName).toBe('[WARDEN-STAGE]');
+    expect(cfg.environment).toBe('staging');
+    expect(cfg.defaultTheme).toBe('light');
+    expect(cfg.liveTailIntervalMs).toBe(4000);
+    expect(cfg.upstreamConfigured).toBe(true);
+
+    const handler = createFetchHandler(mockEnv);
+    const res = await handler(new Request('http://127.0.0.1:4200/api/runtime-config'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const rawJson = await res.text();
+    expect(rawJson).not.toContain('top-secret-ingest-key-999');
+    expect(rawJson).not.toContain('SIEM_INGEST_API_KEY');
+    expect(rawJson).not.toContain('https://siem-collector.internal:8443');
+  });
+
+  it('blocks HTTP access to /.env, /config, /docs, /server.js, and /tests with 403', async () => {
+    const handler = createFetchHandler({ ENABLE_SECURITY_HEADERS: 'true' });
+
+    const forbiddenPaths = [
+      '/.env',
+      '/.env.example',
+      '/config/env.js',
+      '/docs/AGENTS.md',
+      '/docs/DESIGN.md',
+      '/server.js',
+      '/tests/siem.test.js'
+    ];
+
+    for (const blockedPath of forbiddenPaths) {
+      const res = await handler(new Request(`http://127.0.0.1:4200${blockedPath}`));
+      expect(res.status).toBe(403);
+    }
+
+    const indexRes = await handler(new Request('http://127.0.0.1:4200/'));
+    expect(indexRes.status).toBe(200);
+    expect(indexRes.headers.get('Content-Security-Policy')).toContain("script-src 'self'");
+    expect(indexRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(indexRes.headers.get('X-Frame-Options')).toBe('DENY');
+  });
+
+  it('enforces optional CONSOLE_ACCESS_TOKEN Bearer gate when configured', async () => {
+    const handler = createFetchHandler({ CONSOLE_ACCESS_TOKEN: 'soc-operator-token' });
+
+    const unauth = await handler(new Request('http://127.0.0.1:4200/'));
+    expect(unauth.status).toBe(401);
+
+    const auth = await handler(
+      new Request('http://127.0.0.1:4200/', {
+        headers: { Authorization: 'Bearer soc-operator-token' }
+      })
+    );
+    expect(auth.status).toBe(200);
+  });
+
+  it('loads initial [SAMPLE TELEMETRY] dataset with RFC 5737 addresses and valid MITRE IDs', () => {
+    const dataCode = readFileSync(join(SRC_DIR, 'js', 'data.js'), 'utf8');
+    const sandbox = { window: {} };
+    new Function('window', dataCode)(sandbox.window);
+
+    const data = sandbox.window.WARDEN_INITIAL_DATA;
+    expect(data).toBeTruthy();
+    expect(data.alerts.length).toBe(8);
+    expect(data.hourlyBuckets.length).toBe(12);
+    expect(data.logs.length).toBe(7);
+    expect(data.rules.length).toBe(7);
+    expect(data.incidents.length).toBe(2);
+
+    for (const alert of data.alerts) {
+      expect(alert.rawPayload).toContain('"sample_telemetry":true');
+      expect(alert.mitreTechniqueId).toMatch(/^T\d{4}(\.\d{3})?$/);
+    }
+  });
+
+  it('verifies semantic landmarks, accessible labels, and deferred scripts in src/index.html', () => {
+    const html = readFileSync(join(SRC_DIR, 'index.html'), 'utf8');
+    expect(html).toContain('<html lang="en" data-theme="light">');
+    expect(html).toContain('class="skip-link" href="#main-workspace"');
+    expect(html).toContain('<header class="topbar">');
+    expect(html).toContain('<nav id="primary-soc-nav"');
+    expect(html).toContain('<main id="main-workspace"');
+    expect(html).toContain('<footer class="console-footer">');
+    expect(html).toContain('<script defer src="js/data.js"></script>');
+    expect(html).toContain('<script defer src="js/app.js"></script>');
+    expect(html).not.toContain('user-scalable=no');
+  });
+
+  it('enforces solid component surfaces and stationary 100dvh shell frame (topbar, sidebar, footer)', () => {
+    const css = readFileSync(join(SRC_DIR, 'css', 'styles.css'), 'utf8');
+    expect(css.includes('transparent')).toBe(false);
+    expect(css.includes('opacity:')).toBe(false);
+    expect(css).toContain('height: 100dvh');
+    expect(css).toContain('overflow-y: auto');
+  });
+
+  it('enforces zero em-dash characters across all root and src files (R-02)', () => {
+    const rootFiles = ['.env', '.env.example', 'README.md'];
+    const srcFiles = [
+      'config/env.js',
+      'docs/AGENTS.md',
+      'docs/DESIGN.md',
+      'index.html',
+      'css/styles.css',
+      'js/data.js',
+      'js/app.js',
+      'server.js'
+    ];
+
+    for (const rel of rootFiles) {
+      const content = readFileSync(join(REPO_ROOT, rel), 'utf8');
+      expect(content.includes('\u2014')).toBe(false);
+      expect(content.includes(' -- ')).toBe(false);
+    }
+
+    for (const rel of srcFiles) {
+      const content = readFileSync(join(SRC_DIR, rel), 'utf8');
+      expect(content.includes('\u2014')).toBe(false);
+      expect(content.includes(' -- ')).toBe(false);
+    }
+  });
+});

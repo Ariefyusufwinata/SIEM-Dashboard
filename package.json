@@ -1,0 +1,9 @@
+{
+  "name": "warden-siem-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "bun run src/server.js",
+    "test": "bun test src/tests"
+  }
+}
