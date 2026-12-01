@@ -1,30 +1,30 @@
 <!doctype html>
 <html lang="en" data-theme="light">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Alert Triage // WARDEN SIEM</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23164e63'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%23ffffff' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffffff'/%3E%3C/svg%3E">
+  <title>Peringatan Keamanan // WARDEN SIEM</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23164e63'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%23ffffff' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
   <script defer src="js/data.js"></script>
   <script defer src="js/app.js"></script>
 </head>
+
 <body>
-  <a class="skip-link" href="#main-workspace">Skip to operational workspace</a>
+  <a class="skip-link" href="#main-workspace">Lewati ke area kerja utama</a>
 
   <div id="console-shell" class="console-shell">
     <header class="topbar">
       <div class="topbar-brand">
-        <button
-          type="button"
-          id="mobile-menu-btn"
-          class="btn btn-compact mobile-menu-btn"
-          aria-expanded="false"
-          aria-controls="primary-soc-nav"
-        >
+        <button type="button" id="mobile-menu-btn" class="btn btn-compact mobile-menu-btn" aria-expanded="false"
+          aria-controls="primary-soc-nav">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
             <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
@@ -36,33 +36,29 @@
             <svg width="18" height="18" viewBox="0 0 18 18" focusable="false">
               <circle cx="9" cy="9" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8" />
               <circle cx="9" cy="9" r="2.2" fill="currentColor" />
-              <path d="M9 1v2.2M9 14.8V17M1 9h2.2M14.8 9H17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              <path d="M9 1v2.2M9 14.8V17M1 9h2.2M14.8 9H17" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round" />
             </svg>
           </span>
           <span id="brand-app-name" class="brand-mark mono">[WARDEN]</span>
-          <span class="brand-subtitle">SIEM // TELEMETRY STUDIO</span>
+          <span class="brand-subtitle">MONITOR KEAMANAN</span>
         </a>
       </div>
 
       <div class="topbar-controls">
         <div class="feed-switcher">
-          <label class="feed-label" for="telemetry-feed-mode">Feed state</label>
+          <label class="feed-label" for="telemetry-feed-mode">Mode Data</label>
           <select id="telemetry-feed-mode" class="field-select feed-select">
-            <option value="sample">Sample Feed [SAMPLE TELEMETRY]</option>
-            <option value="loading">Simulate Loading State</option>
-            <option value="empty">Simulate Empty State</option>
-            <option value="error">Simulate Stream Error</option>
+            <option value="sample">Data Contoh [SAMPLE TELEMETRY]</option>
+            <option value="loading">Simulasi Memuat Data</option>
+            <option value="empty">Simulasi Data Kosong</option>
+            <option value="error">Simulasi Gangguan Koneksi</option>
           </select>
         </div>
 
-        <button
-          type="button"
-          id="theme-toggle-btn"
-          class="btn btn-compact theme-btn"
-          aria-label="Switch to Dark Midnight theme"
-        >
+        <button type="button" id="theme-toggle-btn" class="btn btn-compact theme-btn" aria-label="Ganti ke tema gelap">
           <span id="theme-toggle-icon" class="icon-wrap" aria-hidden="true"></span>
-          <span id="theme-toggle-label">Dark Mode</span>
+          <span id="theme-toggle-label">Mode Gelap</span>
         </button>
       </div>
     </header>
@@ -70,14 +66,14 @@
     <div id="mobile-scrim" class="mobile-scrim" aria-hidden="true" hidden></div>
 
     <div class="shell-body">
-      <nav id="primary-soc-nav" class="nav-rail" aria-label="Primary SOC navigation">
+      <nav id="primary-soc-nav" class="nav-rail" aria-label="Navigasi utama">
         <div class="nav-mobile-head">
-          <span class="mono nav-mobile-title">[WARDEN] Navigation</span>
-          <button type="button" id="mobile-menu-close" class="btn btn-compact">Close</button>
+          <span class="mono nav-mobile-title">[WARDEN] Menu</span>
+          <button type="button" id="mobile-menu-close" class="btn btn-compact">Tutup</button>
         </div>
 
         <div class="nav-group">
-          <span class="nav-group-label">Telemetry &amp; Triage</span>
+          <span class="nav-group-label">Pemantauan</span>
           <ul class="nav-list">
             <li>
               <a href="#triage" data-route="triage" class="nav-link nav-link-active" aria-current="page">
@@ -87,7 +83,7 @@
                     <circle cx="8" cy="8" r="1.6" fill="currentColor" />
                   </svg>
                 </span>
-                <span class="nav-text">Alert Triage</span>
+                <span class="nav-text">Peringatan</span>
                 <span id="nav-count-triage" class="nav-counter mono">0</span>
               </a>
             </li>
@@ -95,10 +91,11 @@
               <a href="#logs" data-route="logs" class="nav-link">
                 <span class="nav-code" aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 16 16" focusable="false">
-                    <path d="M1.5 8.5h2.8l1.9-4.5 3.2 8 2.1-3.5h3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M1.5 8.5h2.8l1.9-4.5 3.2 8 2.1-3.5h3" fill="none" stroke="currentColor" stroke-width="1.3"
+                      stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
                 </span>
-                <span class="nav-text">Log Stream</span>
+                <span class="nav-text">Catatan Aktivitas</span>
                 <span id="nav-count-logs" class="nav-counter mono">0</span>
               </a>
             </li>
@@ -106,19 +103,20 @@
         </div>
 
         <div class="nav-group">
-          <span class="nav-group-label">Detection &amp; Response</span>
+          <span class="nav-group-label">Aturan &amp; Penanganan</span>
           <ul class="nav-list">
             <li>
               <a href="#rules" data-route="rules" class="nav-link">
                 <span class="nav-code" aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 16 16" focusable="false">
-                    <path d="M2 4.5h12M2 8h12M2 11.5h12" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+                    <path d="M2 4.5h12M2 8h12M2 11.5h12" stroke="currentColor" stroke-width="1.25"
+                      stroke-linecap="round" />
                     <circle cx="5.5" cy="4.5" r="1.4" fill="currentColor" />
                     <circle cx="10.5" cy="8" r="1.4" fill="currentColor" />
                     <circle cx="6.5" cy="11.5" r="1.4" fill="currentColor" />
                   </svg>
                 </span>
-                <span class="nav-text">Detection Rules</span>
+                <span class="nav-text">Aturan Deteksi</span>
                 <span id="nav-count-rules" class="nav-counter mono">0</span>
               </a>
             </li>
@@ -126,11 +124,13 @@
               <a href="#incidents" data-route="incidents" class="nav-link">
                 <span class="nav-code" aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 16 16" focusable="false">
-                    <path d="M8 1.8l5.2 2v3.9c0 3.3-2.2 5.7-5.2 6.7-3-1-5.2-3.4-5.2-6.7V3.8L8 1.8Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
-                    <path d="M5.8 8.1l1.5 1.5 3.1-3.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M8 1.8l5.2 2v3.9c0 3.3-2.2 5.7-5.2 6.7-3-1-5.2-3.4-5.2-6.7V3.8L8 1.8Z" fill="none"
+                      stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+                    <path d="M5.8 8.1l1.5 1.5 3.1-3.1" fill="none" stroke="currentColor" stroke-width="1.3"
+                      stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
                 </span>
-                <span class="nav-text">Incidents</span>
+                <span class="nav-text">Kasus Insiden</span>
                 <span id="nav-count-incidents" class="nav-counter mono">0</span>
               </a>
             </li>
@@ -138,39 +138,32 @@
         </div>
 
         <div class="nav-rail-footer">
-          <button
-            type="button"
-            id="rail-collapse-btn"
-            class="btn btn-compact rail-collapse-btn"
-            aria-expanded="true"
-            aria-label="Collapse navigation rail"
-          >
+          <button type="button" id="rail-collapse-btn" class="btn btn-compact rail-collapse-btn" aria-expanded="true"
+            aria-label="Perkecil menu samping">
             <span id="rail-collapse-glyph" class="icon-wrap" aria-hidden="true"></span>
-            <span class="collapse-label">Collapse Rail</span>
+            <span class="collapse-label">Perkecil Menu</span>
           </button>
         </div>
       </nav>
 
       <div class="workspace-column">
         <div id="action-toast" class="action-toast" role="status" aria-live="polite" hidden>
-          <span class="mono toast-prefix">[EVENT]</span>
+          <span class="mono toast-prefix">[INFO]</span>
           <span id="action-toast-msg" class="toast-msg"></span>
-          <button
-            type="button"
-            id="toast-dismiss-btn"
-            class="btn btn-compact toast-dismiss"
-            aria-label="Dismiss operational notification"
-          >
-            Dismiss
+          <button type="button" id="toast-dismiss-btn" class="btn btn-compact toast-dismiss"
+            aria-label="Tutup notifikasi">
+            Tutup
           </button>
         </div>
 
         <main id="main-workspace" class="workspace-main" tabindex="-1"></main>
 
         <footer class="console-footer">
-          <span id="footer-env-meta" class="mono">[WARDEN] SOC Workspace · ENV: standalone · Retention: 12h</span>
+          <span id="footer-env-meta" class="mono">[WARDEN] Monitor Keamanan · ENV: standalone · Simpan: 12h</span>
           <span>
-            Dataset uses RFC 5737 test-net addresses (<code class="mono">198.51.100.0/24</code>, <code class="mono">203.0.113.0/24</code>, <code class="mono">192.0.2.0/24</code>) marked <code class="mono">[SAMPLE TELEMETRY]</code>.
+            Menggunakan data simulasi jaringan (<code class="mono">198.51.100.0/24</code>, <code
+              class="mono">203.0.113.0/24</code>, <code class="mono">192.0.2.0/24</code>) bertanda <code
+              class="mono">[SAMPLE TELEMETRY]</code>.
           </span>
         </footer>
       </div>
@@ -179,125 +172,86 @@
 
   <!-- Accessible SIGMA Rule Creation Modal -->
   <div id="rule-modal-backdrop" class="modal-backdrop" hidden>
-    <div
-      class="modal-dialog panel"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-rule-title"
-    >
+    <div class="modal-dialog panel" role="dialog" aria-modal="true" aria-labelledby="create-rule-title">
       <div class="panel-header">
-        <h2 id="create-rule-title" class="section-heading">Author New SIGMA Correlation Rule</h2>
-        <button type="button" id="rule-modal-cancel-top" class="btn btn-compact">Cancel</button>
+        <h2 id="create-rule-title" class="section-heading">Buat Aturan Deteksi Baru</h2>
+        <button type="button" id="rule-modal-cancel-top" class="btn btn-compact">Batal</button>
       </div>
 
       <form id="create-rule-form" class="modal-form" novalidate>
         <div id="rule-form-error" class="form-error" role="alert" hidden></div>
 
         <div class="field-group">
-          <label class="field-label" for="new-rule-name">Rule Title</label>
-          <input
-            id="new-rule-name"
-            name="ruleName"
-            type="text"
-            class="field-input"
-            placeholder="Summary of behavior to detect"
-            required
-          >
+          <label class="field-label" for="new-rule-name">Nama Aturan (Apa yang ingin dideteksi?)</label>
+          <input id="new-rule-name" name="ruleName" type="text" class="field-input"
+            placeholder="Contoh: Banyak percobaan login gagal dalam waktu singkat" required>
         </div>
 
         <div class="modal-row">
           <div class="field-group">
-            <label class="field-label" for="new-rule-sev">Severity</label>
+            <label class="field-label" for="new-rule-sev">Tingkat Bahaya</label>
             <select id="new-rule-sev" name="ruleSeverity" class="field-select">
-              <option value="critical">Critical</option>
-              <option value="high" selected>High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
+              <option value="critical">Kritis (Segera ditangani)</option>
+              <option value="high" selected>Tinggi</option>
+              <option value="medium">Sedang</option>
+              <option value="low">Rendah</option>
             </select>
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="new-rule-tactic">MITRE Tactic</label>
+            <label class="field-label" for="new-rule-tactic">Jenis Ancaman</label>
             <select id="new-rule-tactic" name="ruleTactic" class="field-select">
-              <option value="Initial Access">Initial Access</option>
-              <option value="Execution">Execution</option>
-              <option value="Privilege Escalation">Privilege Escalation</option>
-              <option value="Credential Access" selected>Credential Access</option>
-              <option value="Lateral Movement">Lateral Movement</option>
-              <option value="Command and Control">Command and Control</option>
-              <option value="Exfiltration">Exfiltration</option>
+              <option value="Initial Access">Akses Awal (Initial Access)</option>
+              <option value="Execution">Menjalankan Program (Execution)</option>
+              <option value="Privilege Escalation">Naik Hak Akses (Privilege Escalation)</option>
+              <option value="Credential Access" selected>Pencurian Akun (Credential Access)</option>
+              <option value="Lateral Movement">Menyebar ke Perangkat Lain (Lateral Movement)</option>
+              <option value="Command and Control">Kendali Jarak Jauh (Command and Control)</option>
+              <option value="Exfiltration">Pencurian Data Keluar (Exfiltration)</option>
             </select>
           </div>
         </div>
 
         <div class="modal-row">
           <div class="field-group">
-            <label class="field-label" for="new-rule-tech">MITRE Technique ID</label>
-            <input
-              id="new-rule-tech"
-              name="ruleTech"
-              type="text"
-              class="field-input mono"
-              placeholder="T1059.004"
-              required
-            >
+            <label class="field-label" for="new-rule-tech">Kode Teknik (MITRE ID)</label>
+            <input id="new-rule-tech" name="ruleTech" type="text" class="field-input mono" placeholder="T1059.004"
+              required>
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="new-rule-source">Collector Log Source</label>
-            <input
-              id="new-rule-source"
-              name="ruleSource"
-              type="text"
-              class="field-input mono"
-              placeholder="linux / auditd"
-              required
-            >
+            <label class="field-label" for="new-rule-source">Sumber Catatan (Log Source)</label>
+            <input id="new-rule-source" name="ruleSource" type="text" class="field-input mono"
+              placeholder="linux / auditd" required>
           </div>
         </div>
 
         <div class="modal-row">
           <div class="field-group">
-            <label class="field-label" for="new-rule-threshold">Event Threshold Count</label>
-            <input
-              id="new-rule-threshold"
-              name="ruleThreshold"
-              type="number"
-              min="1"
-              value="5"
-              class="field-input mono"
-            >
+            <label class="field-label" for="new-rule-threshold">Batas Jumlah Kejadian</label>
+            <input id="new-rule-threshold" name="ruleThreshold" type="number" min="1" value="5"
+              class="field-input mono">
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="new-rule-window">Correlation Window (minutes)</label>
-            <input
-              id="new-rule-window"
-              name="ruleWindow"
-              type="number"
-              min="1"
-              value="10"
-              class="field-input mono"
-            >
+            <label class="field-label" for="new-rule-window">Dalam Rentang Waktu (menit)</label>
+            <input id="new-rule-window" name="ruleWindow" type="number" min="1" value="10" class="field-input mono">
           </div>
         </div>
 
         <div class="field-group">
-          <label class="field-label" for="new-rule-yaml">SIGMA YAML Definition (Optional)</label>
-          <textarea
-            id="new-rule-yaml"
-            name="ruleYaml"
-            class="field-textarea mono"
-            placeholder="Leave blank to auto-generate baseline SIGMA condition from fields above..."
-          ></textarea>
+          <label class="field-label" for="new-rule-yaml">Kode Aturan Teknis / YAML (Opsional)</label>
+          <textarea id="new-rule-yaml" name="ruleYaml" class="field-textarea mono"
+            placeholder="Kosongkan saja jika ingin dibuatkan otomatis dari isian di atas..."></textarea>
         </div>
 
         <div class="modal-footer">
-          <button type="button" id="rule-modal-cancel-bottom" class="btn">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save &amp; Enable Rule</button>
+          <button type="button" id="rule-modal-cancel-bottom" class="btn">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan &amp; Aktifkan</button>
         </div>
       </form>
     </div>
   </div>
 </body>
+
 </html>

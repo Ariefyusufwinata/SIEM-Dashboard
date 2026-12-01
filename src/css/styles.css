@@ -2107,3 +2107,90 @@ textarea:disabled,
     width: 100%;
   }
 }
+
+/* Plain-language summary & collapsible technical details */
+.plain-summary-box {
+  background-color: var(--bg-recessed);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.plain-summary-item {
+  display: grid;
+  gap: 3px;
+}
+
+.plain-summary-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.plain-summary-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.tech-details {
+  background-color: var(--bg-recessed);
+  border-radius: 10px;
+  padding: 2px;
+}
+
+.tech-summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 14px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-radius: 8px;
+}
+
+.tech-summary::-webkit-details-marker {
+  display: none;
+}
+
+.tech-summary::after {
+  content: '+';
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.tech-details[open] .tech-summary::after {
+  content: '-';
+}
+
+.tech-summary:hover {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.tech-summary:focus-visible {
+  outline: 1px solid var(--accent-focus);
+  outline-offset: 1px;
+}
+
+.tech-details-body {
+  padding: 10px 14px 14px;
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.tech-title-raw {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}

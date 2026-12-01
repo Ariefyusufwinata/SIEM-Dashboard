@@ -93,12 +93,110 @@
     '<path d="M13.2 10.4A5.8 5.8 0 0 1 5.6 2.8a6 6 0 1 0 7.6 7.6Z" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
     '</svg>';
 
+  var ALERT_PLAIN_GUIDE = {
+    'ALT-9408': {
+      headline: 'Program mencurigakan mencoba membaca data kata sandi Windows',
+      whatHappened: 'Aplikasi tidak dikenal (diag_sync.exe) mencoba mengakses memori sistem tempat Windows menyimpan kata sandi pengguna.',
+      impact: 'Jika berhasil, penyerang bisa mencuri akun dan masuk ke komputer atau server lain di kantor.',
+      advice: 'Segera putuskan koneksi jaringan perangkat ini agar tidak menyebar, lalu minta tim IT memeriksa file diag_sync.exe.'
+    },
+    'ALT-9407': {
+      headline: 'Serangan tebak kata sandi massal ke halaman login',
+      whatHappened: 'Satu alamat luar (203.0.113.88) mencoba masuk ratusan kali (412 percobaan) ke berbagai akun secara bersamaan.',
+      impact: 'Jika ada karyawan yang memakai kata sandi lemah atau sama di banyak tempat, akunnya bisa dibobol.',
+      advice: 'Blokir alamat IP pengirim dan pastikan akun yang disasar sudah mengaktifkan verifikasi dua langkah (2FA).'
+    },
+    'ALT-9405': {
+      headline: 'Skrip tersembunyi mencoba mengunduh file dari luar',
+      whatHappened: 'Penjadwal tugas Windows menjalankan perintah PowerShell yang disamarkan untuk menghubungi server luar.',
+      impact: 'Pola ini sering dipakai untuk mengunduh program berbahaya (malware) secara diam-diam.',
+      advice: 'Periksa kasus terkait (INC-310) dan putuskan jaringan komputer ini sampai pembersihan selesai.'
+    },
+    'ALT-9402': {
+      headline: 'Pengiriman data mencurigakan lewat jalur DNS',
+      whatHappened: 'Server database mengirim ratusan permintaan DNS dengan nama acak dan panjang ke alamat luar.',
+      impact: 'Teknik ini sering dipakai untuk menyelundupkan data keluar atau menerima perintah jarak jauh tanpa ketahuan firewall biasa.',
+      advice: 'Periksa proses agentd di server db-ledger-02.internal dan pantau lalu lintas keluarnya.'
+    },
+    'ALT-9398': {
+      headline: 'Hak akses admin penuh diberikan di luar prosedur resmi',
+      whatHappened: 'Akun sistem staging mendapat hak akses tertinggi (cluster-admin) secara manual, bukan lewat jalur deployment resmi.',
+      impact: 'Siapa pun yang memegang akun ini bisa mengontrol atau menghapus seluruh layanan di cluster.',
+      advice: 'Segera cek kasus INC-309 untuk mencabut hak akses sementara dan pastikan siapa yang membuatnya.'
+    },
+    'ALT-9394': {
+      headline: 'Akses folder admin antar segmen jaringan',
+      whatHappened: 'Satu komputer mencoba membuka folder administratif (ADMIN$) di server file lintas segmen jaringan.',
+      impact: 'Bisa menandakan upaya pergerakan penyerang dari satu komputer ke server lain, meski bisa juga aktivitas admin IT.',
+      advice: 'Konfirmasi ke tim IT apakah ada pemeliharaan di filesrv-ops-01.internal pada jam tersebut.'
+    },
+    'ALT-9389': {
+      headline: 'Pengiriman arsip data besar ke luar jaringan (> 250 MB)',
+      whatHappened: 'Server ci-artifact-03.internal mengirim file berukuran besar ke server luar di luar jadwal rutin.',
+      impact: 'Berpotensi kebocoran data jika bukan proses backup resmi.',
+      advice: 'Peringatan ini sudah ditandai aman (sinkronisasi mirror CI terverifikasi). Tidak perlu tindakan lanjut kecuali ada anomali baru.'
+    },
+    'ALT-9381': {
+      headline: 'Percobaan login SSH gagal berulang kali dari jaringan internal',
+      whatHappened: 'Perangkat 192.0.2.201 gagal menegosiasikan kunci login SSH sebanyak 17 kali ke server bastion.',
+      impact: 'Risiko rendah, biasanya terjadi karena konfigurasi kunci SSH lama yang sudah tidak didukung server.',
+      advice: 'Perbarui jenis kunci SSH pada perangkat pengirim agar tidak terus gagal.'
+    }
+  };
+
+  function getPlainAlertGuide(alert) {
+    if (ALERT_PLAIN_GUIDE[alert.id]) {
+      return ALERT_PLAIN_GUIDE[alert.id];
+    }
+    return {
+      headline: alert.title,
+      whatHappened: 'Sistem mendeteksi ' + alert.eventCount + ' aktivitas pada ' + alert.affectedHost + ' dari alamat ' + alert.sourceIp + '.',
+      impact: 'Kategori ancaman: ' + formatTacticLabel(alert.mitreTactic) + '.',
+      advice: 'Periksa perangkat terkait dan tandai statusnya setelah dicek.'
+    };
+  }
+
+  function formatTacticLabel(tactic) {
+    var map = {
+      'Initial Access': 'Akses Awal',
+      'Execution': 'Menjalankan Program',
+      'Privilege Escalation': 'Naik Hak Akses',
+      'Credential Access': 'Pencurian Akun',
+      'Lateral Movement': 'Menyebar ke Perangkat Lain',
+      'Command and Control': 'Kendali Jarak Jauh',
+      'Exfiltration': 'Pencurian Data Keluar'
+    };
+    return map[tactic] || tactic;
+  }
+
+  function formatFacilityLabel(fac) {
+    var map = {
+      auth: 'Login (auth)',
+      edr: 'Perangkat (edr)',
+      dns: 'DNS (dns)',
+      firewall: 'Firewall',
+      'k8s-audit': 'Cluster (k8s)'
+    };
+    return map[fac] || fac;
+  }
+
+  function formatActionLabel(act) {
+    var map = {
+      AUTH_FAIL: 'Gagal Login',
+      EXEC: 'Jalankan Program',
+      DENY: 'Diblokir',
+      QUERY: 'Cek DNS',
+      ALLOW: 'Diizinkan'
+    };
+    return map[act] || act;
+  }
+
   function renderSeverityBadge(severity) {
     var labels = {
-      critical: 'Critical',
-      high: 'High',
-      medium: 'Medium',
-      low: 'Low'
+      critical: 'Kritis',
+      high: 'Tinggi',
+      medium: 'Sedang',
+      low: 'Rendah'
     };
     var icon = '';
     if (severity === 'critical') {
@@ -128,20 +226,20 @@
 
   function formatDisposition(disp) {
     var map = {
-      unacknowledged: 'Unacknowledged',
-      investigating: 'Investigating',
-      escalated: 'Escalated',
-      suppressed: 'Suppressed FP'
+      unacknowledged: 'Belum Dicek',
+      investigating: 'Sedang Dicek',
+      escalated: 'Jadi Kasus',
+      suppressed: 'Diabaikan (Aman)'
     };
     return map[disp] || disp;
   }
 
   function formatIncidentStatus(status) {
     var map = {
-      open: 'Open',
-      containment: 'Containment',
-      eradicated: 'Eradicated',
-      closed: 'Closed'
+      open: 'Terbuka',
+      containment: 'Penahanan',
+      eradicated: 'Pembersihan',
+      closed: 'Selesai'
     };
     return map[status] || status;
   }
@@ -223,12 +321,12 @@
     if (btn && iconEl && labelEl) {
       if (theme === 'dark') {
         iconEl.innerHTML = SUN_SVG;
-        labelEl.textContent = 'Light Mode';
-        btn.setAttribute('aria-label', 'Switch to Solid Stone Light theme');
+        labelEl.textContent = 'Mode Terang';
+        btn.setAttribute('aria-label', 'Ganti ke tema terang');
       } else {
         iconEl.innerHTML = MOON_SVG;
-        labelEl.textContent = 'Dark Mode';
-        btn.setAttribute('aria-label', 'Switch to Solid Slate Dark theme');
+        labelEl.textContent = 'Mode Gelap';
+        btn.setAttribute('aria-label', 'Ganti ke tema gelap');
       }
     }
   }
@@ -259,9 +357,9 @@
         link.removeAttribute('aria-current');
       }
       if (r === 'triage') {
-        link.setAttribute('aria-label', 'Alert Triage (' + urgent + ' urgent unacknowledged)');
+        link.setAttribute('aria-label', 'Peringatan (' + urgent + ' penting belum dicek)');
       } else if (r === 'incidents') {
-        link.setAttribute('aria-label', 'Incidents (' + openInc + ' open)');
+        link.setAttribute('aria-label', 'Kasus Insiden (' + openInc + ' aktif)');
       }
     });
 
@@ -280,7 +378,7 @@
       collapseBtn.setAttribute('aria-expanded', String(!state.sidebarCollapsed));
       collapseBtn.setAttribute(
         'aria-label',
-        state.sidebarCollapsed ? 'Expand navigation rail' : 'Collapse navigation rail'
+        state.sidebarCollapsed ? 'Perluas menu samping' : 'Perkecil menu samping'
       );
       collapseGlyph.innerHTML = state.sidebarCollapsed ? EXPAND_RAIL_SVG : COLLAPSE_RAIL_SVG;
     }
@@ -340,7 +438,7 @@
   function toggleLiveTail() {
     if (state.liveTailRunning) {
       stopLiveTail();
-      announce('Live log tail paused.');
+      announce('Pemantauan langsung dijeda.');
     } else {
       if (state.telemetryState !== 'sample') {
         state.telemetryState = 'sample';
@@ -349,7 +447,7 @@
       var secs = (intervalMs / 1000).toFixed(1).replace(/\.0$/, '');
       state.liveTailRunning = true;
       state.liveTimerId = window.setInterval(appendSyntheticLog, intervalMs);
-      announce('Live sample log tail resumed (1 event every ' + secs + 's).');
+      announce('Pemantauan langsung aktif (1 catatan baru setiap ' + secs + ' detik).');
     }
     renderCurrentView(false);
   }
@@ -360,12 +458,12 @@
       stopLiveTail();
     }
     var labels = {
-      sample: 'Loaded [SAMPLE TELEMETRY] feed.',
-      loading: 'Simulating collector shard synchronization state.',
-      empty: 'Simulating empty telemetry workspace state.',
-      error: 'Simulating TLS collector ingestion failure state.'
+      sample: 'Menampilkan data contoh [SAMPLE TELEMETRY].',
+      loading: 'Menampilkan simulasi saat sistem sedang memuat data.',
+      empty: 'Menampilkan simulasi saat belum ada data masuk.',
+      error: 'Menampilkan simulasi saat koneksi ke pengumpul data terputus.'
     };
-    announce(labels[next] || 'Updated telemetry state.');
+    announce(labels[next] || 'Mode data diperbarui.');
     renderCurrentView(true);
   }
 
@@ -388,10 +486,10 @@
 
   function updateDocumentTitle() {
     var titles = {
-      triage: 'Alert Triage // WARDEN SIEM',
-      logs: 'Log Stream // WARDEN SIEM',
-      rules: 'Detection Rules // WARDEN SIEM',
-      incidents: 'Incident Cases // WARDEN SIEM'
+      triage: 'Peringatan Keamanan // WARDEN SIEM',
+      logs: 'Catatan Aktivitas // WARDEN SIEM',
+      rules: 'Aturan Deteksi // WARDEN SIEM',
+      incidents: 'Kasus Insiden // WARDEN SIEM'
     };
     document.title = titles[state.route] || 'WARDEN SIEM';
   }
@@ -399,57 +497,49 @@
   function renderTelemetryStateOverride(kind) {
     if (state.telemetryState === 'loading') {
       var loadCopy = {
-        triage:
-          'Reading recent correlation hits from <code class="mono">ingest-bus-01.internal</code> (partitions 0 through 7). Triage controls unlock as soon as shard state settles.',
-        logs:
-          'Fetching hot-tier index blocks from <code class="mono">log-store-hot-02.internal</code>. Stream rows will populate once block checksums complete.',
-        rules:
-          'Fetching compiled SIGMA definitions from <code class="mono">rule-engine-01.internal</code>.',
-        incidents:
-          'Reading active response records and playbook states from <code class="mono">case-ledger-01.internal</code>.'
+        triage: 'Sedang mengambil daftar peringatan terbaru dari server pemantau. Tombol aksi akan aktif setelah data selesai dimuat.',
+        logs: 'Sedang mengambil rekaman aktivitas terbaru dari penyimpanan log.',
+        rules: 'Sedang memuat daftar aturan deteksi keamanan yang aktif.',
+        incidents: 'Sedang memuat daftar kasus insiden dan langkah penanganannya.'
       };
       return (
         '<section class="state-panel" role="status" aria-live="polite">' +
-        '<h2 class="state-title">Synchronizing collector telemetry shards</h2>' +
+        '<h2 class="state-title">Sedang memuat data keamanan</h2>' +
         '<p class="state-desc">' +
         loadCopy[kind] +
         '</p>' +
-        '<button type="button" class="btn" data-action="restore-sample">Load Sample Telemetry Immediately</button>' +
+        '<button type="button" class="btn" data-action="restore-sample">Muat Data Contoh Sekarang</button>' +
         '</section>'
       );
     }
     if (state.telemetryState === 'error') {
       var errCopy = {
-        triage:
-          'Mutual TLS handshake timed out against <code class="mono">ingest-bus-01.internal:6514</code>. Verify collector certificate rotation or restore the local sample feed.',
-        logs:
-          'gRPC query channel to <code class="mono">log-store-hot-02.internal:9400</code> closed unexpectedly (code UNAVAILABLE). Restore the sample feed to continue hunting.',
-        rules:
-          'Failed to read ruleset revision manifest from <code class="mono">rule-engine-01.internal</code>. Restore sample telemetry to inspect local rules.',
-        incidents:
-          'Database replica <code class="mono">case-ledger-01.internal:5432</code> refused connection. Restore the sample workspace feed to inspect response playbooks.'
+        triage: 'Koneksi aman ke server pengumpul peringatan gagal tersambung. Periksa koneksi jaringan atau muat data contoh untuk lanjut.',
+        logs: 'Saluran data catatan aktivitas terputus sementara. Muat ulang data contoh untuk melanjutkan pencarian.',
+        rules: 'Gagal membaca daftar aturan deteksi dari server. Muat data contoh untuk melihat aturan lokal.',
+        incidents: 'Server catatan kasus sedang tidak merespons. Muat data contoh untuk melihat alur penanganan.'
       };
       return (
         '<section class="state-panel state-panel-error" role="alert">' +
-        '<h2 class="state-title">Collector telemetry stream interrupted</h2>' +
+        '<h2 class="state-title">Koneksi ke pengumpul data terputus</h2>' +
         '<p class="state-desc">' +
         errCopy[kind] +
         '</p>' +
-        '<button type="button" class="btn btn-primary" data-action="restore-sample">Reconnect Using Sample Feed</button>' +
+        '<button type="button" class="btn btn-primary" data-action="restore-sample">Sambungkan Ulang dengan Data Contoh</button>' +
         '</section>'
       );
     }
     if (state.telemetryState === 'empty') {
       var extraBtn =
         kind === 'rules'
-          ? '<button type="button" class="btn" data-action="open-rule-modal">Create First Detection Rule</button>'
-          : '<a href="#rules" class="btn">Review Detection Rules</a>';
+          ? '<button type="button" class="btn" data-action="open-rule-modal">Buat Aturan Pertama</button>'
+          : '<a href="#rules" class="btn">Lihat Aturan Deteksi</a>';
       return (
         '<section class="state-panel">' +
-        '<h2 class="state-title">No telemetry records in this workspace slice</h2>' +
-        '<p class="state-desc">Forwarders have not shipped events into the active retention window yet. Load the RFC 5737 sample dataset to exercise SOC workflows.</p>' +
+        '<h2 class="state-title">Belum ada data di halaman ini</h2>' +
+        '<p class="state-desc">Belum ada aktivitas atau peringatan yang tercatat pada rentang waktu ini. Muat data contoh untuk mencoba fitur pemantauan.</p>' +
         '<div class="state-actions">' +
-        '<button type="button" class="btn btn-primary" data-action="restore-sample">Load Sample Telemetry</button>' +
+        '<button type="button" class="btn btn-primary" data-action="restore-sample">Muat Data Contoh</button>' +
         extraBtn +
         '</div>' +
         '</section>'
@@ -490,8 +580,8 @@
       '<div class="page-stack">' +
       '<header class="page-head">' +
       '<div>' +
-      '<div class="title-row"><h1>Alert Triage Workbench</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
-      '<p class="page-lead">Prioritize unacknowledged detections, verify raw event payloads, and isolate compromised hosts from one queue.</p>' +
+      '<div class="title-row"><h1>Pusat Peringatan Keamanan</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
+      '<p class="page-lead">Lihat aktivitas mencurigakan dalam bahasa sederhana, cek dampaknya, dan ambil tindakan cepat jika diperlukan.</p>' +
       '</div>' +
       '</header>';
 
@@ -504,32 +594,32 @@
       headHtml +
       '<div id="triage-posture-zone"></div>' +
       '<div id="triage-chart-zone"></div>' +
-      '<section class="panel filter-bar" aria-label="Alert triage filters">' +
+      '<section class="panel filter-bar" aria-label="Filter peringatan keamanan">' +
       '<div class="filter-grid">' +
       '<div class="field-group filter-search">' +
-      '<label class="field-label" for="triage-search">Search host, IP, alert ID, or MITRE ID</label>' +
-      '<input id="triage-search" type="search" class="field-input" placeholder="e.g. win-fin-ws14, 203.0.113.88, T1003" value="' +
+      '<label class="field-label" for="triage-search">Cari perangkat, IP, atau jenis peringatan</label>' +
+      '<input id="triage-search" type="search" class="field-input" placeholder="Contoh: win-fin-ws14, 203.0.113.88, kata sandi" value="' +
       escapeHtml(state.triageSearch) +
       '">' +
       '</div>' +
       '<div class="field-group">' +
-      '<label class="field-label" for="triage-severity">Severity</label>' +
+      '<label class="field-label" for="triage-severity">Tingkat Bahaya</label>' +
       '<select id="triage-severity" class="field-select">' +
-      '<option value="all">All severities</option>' +
-      '<option value="critical">Critical</option>' +
-      '<option value="high">High</option>' +
-      '<option value="medium">Medium</option>' +
-      '<option value="low">Low</option>' +
+      '<option value="all">Semua tingkat</option>' +
+      '<option value="critical">Kritis</option>' +
+      '<option value="high">Tinggi</option>' +
+      '<option value="medium">Sedang</option>' +
+      '<option value="low">Rendah</option>' +
       '</select>' +
       '</div>' +
       '<div class="field-group">' +
-      '<label class="field-label" for="triage-disposition">Disposition</label>' +
+      '<label class="field-label" for="triage-disposition">Status Penanganan</label>' +
       '<select id="triage-disposition" class="field-select">' +
-      '<option value="all">All dispositions</option>' +
-      '<option value="unacknowledged">Unacknowledged</option>' +
-      '<option value="investigating">Investigating</option>' +
-      '<option value="escalated">Escalated</option>' +
-      '<option value="suppressed">Suppressed FP</option>' +
+      '<option value="all">Semua status</option>' +
+      '<option value="unacknowledged">Belum Dicek</option>' +
+      '<option value="investigating">Sedang Dicek</option>' +
+      '<option value="escalated">Jadi Kasus</option>' +
+      '<option value="suppressed">Diabaikan (Aman)</option>' +
       '</select>' +
       '</div>' +
       '<div id="triage-clear-zone"></div>' +
@@ -575,19 +665,19 @@
     var lowTotal = state.alerts.filter(function (a) { return a.severity === 'low'; }).length;
 
     postureZone.innerHTML =
-      '<section class="posture-strip" aria-label="Operational security posture">' +
+      '<section class="posture-strip" aria-label="Ringkasan kondisi keamanan">' +
       '<div class="posture-primary panel">' +
-      '<div><span class="panel-index">01</span><span class="posture-label">Unacknowledged Critical &amp; High Queue</span></div>' +
+      '<div><span class="panel-index">01</span><span class="posture-label">Peringatan Penting yang Belum Dicek</span></div>' +
       '<div class="posture-focal-body">' +
       '<div class="posture-focal-figure">' +
       '<span class="focal-number mono">' +
       getUrgentUnackedCount() +
       '</span>' +
-      '<span class="focal-unit">urgent alerts awaiting disposition [SAMPLE TELEMETRY]</span>' +
+      '<span class="focal-unit">peringatan kritis &amp; tinggi menunggu dicek [SAMPLE TELEMETRY]</span>' +
       '</div>' +
-      '<button type="button" class="btn btn-primary btn-compact" data-action="focus-urgent">Filter Unacknowledged Queue</button>' +
+      '<button type="button" class="btn btn-primary btn-compact" data-action="focus-urgent">Tampilkan yang Belum Dicek</button>' +
       '</div>' +
-      '<div class="sev-meter-wrap" aria-label="Severity distribution across sample queue">' +
+      '<div class="sev-meter-wrap" aria-label="Sebaran tingkat bahaya peringatan">' +
       '<div class="sev-meter-track" aria-hidden="true">' +
       '<span class="sev-meter-seg meter-crit" style="width:' + Math.round((critTotal / totalAlerts) * 100) + '%"></span>' +
       '<span class="sev-meter-seg meter-high" style="width:' + Math.round((highTotal / totalAlerts) * 100) + '%"></span>' +
@@ -595,25 +685,25 @@
       '<span class="sev-meter-seg meter-low" style="width:' + Math.round((lowTotal / totalAlerts) * 100) + '%"></span>' +
       '</div>' +
       '<div class="sev-meter-legend mono">' +
-      '<span>Critical: ' + critTotal + '</span>' +
-      '<span>High: ' + highTotal + '</span>' +
-      '<span>Medium: ' + medTotal + '</span>' +
-      '<span>Low: ' + lowTotal + '</span>' +
+      '<span>Kritis: ' + critTotal + '</span>' +
+      '<span>Tinggi: ' + highTotal + '</span>' +
+      '<span>Sedang: ' + medTotal + '</span>' +
+      '<span>Rendah: ' + lowTotal + '</span>' +
       '</div>' +
       '</div>' +
       '</div>' +
       '<div class="posture-secondary panel">' +
-      '<div class="metric-cell"><span class="metric-label">Contained Endpoints</span><strong class="metric-value mono">' +
+      '<div class="metric-cell"><span class="metric-label">Perangkat Diisolasi</span><strong class="metric-value mono">' +
       getIsolatedHostCount() +
-      '</strong><span class="metric-sub">EDR network isolation active</span></div>' +
-      '<div class="metric-cell"><span class="metric-label">Enabled SIGMA Rules</span><strong class="metric-value mono">' +
+      '</strong><span class="metric-sub">Koneksi jaringan diputus sementara</span></div>' +
+      '<div class="metric-cell"><span class="metric-label">Aturan Deteksi Aktif</span><strong class="metric-value mono">' +
       getActiveRulesCount() +
       ' / ' +
       state.rules.length +
-      '</strong><span class="metric-sub">Correlation engine ruleset</span></div>' +
-      '<div class="metric-cell"><span class="metric-label">Open Response Cases</span><strong class="metric-value mono">' +
+      '</strong><span class="metric-sub">Pemantau otomatis menyala</span></div>' +
+      '<div class="metric-cell"><span class="metric-label">Kasus Insiden Aktif</span><strong class="metric-value mono">' +
       getOpenIncidentsCount() +
-      '</strong><a href="#incidents" class="metric-link">Open Case Board</a></div>' +
+      '</strong><a href="#incidents" class="metric-link">Buka Daftar Kasus</a></div>' +
       '</div>' +
       '</section>';
 
@@ -689,23 +779,23 @@
       ? peakBucket.authAlerts + peakBucket.endpointAlerts + peakBucket.networkAlerts
       : 0;
     var windowReadout = state.selectedHour
-      ? 'Filtered window: ' + state.selectedHour + ' UTC'
-      : 'Peak spike: ' + (peakBucket ? peakBucket.hourUtc : '19:00') + ' UTC (' + peakSum + ' alerts)';
+      ? 'Menampilkan jam: ' + state.selectedHour + ' UTC'
+      : 'Puncak lonjakan: ' + (peakBucket ? peakBucket.hourUtc : '19:00') + ' UTC (' + peakSum + ' peringatan)';
 
     chartZone.innerHTML =
       '<section class="panel" aria-labelledby="spike-chart-heading">' +
       '<div class="panel-header">' +
       '<div>' +
-      '<h2 id="spike-chart-heading" class="section-heading"><span class="panel-index">02</span>Are authentication and endpoint alerts spiking above the 12-hour baseline?</h2>' +
-      '<p class="section-sub">Hourly alert volume (09:00 to 20:00 UTC) compared with the 24-alert hourly threshold [SAMPLE TELEMETRY]. Select a bar to filter the queue below.</p>' +
+      '<h2 id="spike-chart-heading" class="section-heading"><span class="panel-index">02</span>Apakah ada lonjakan peringatan dalam 12 jam terakhir?</h2>' +
+      '<p class="section-sub">Jumlah peringatan per jam (09:00 sampai 20:00 UTC) dibandingkan batas normal 24 peringatan/jam [SAMPLE TELEMETRY]. Klik batang grafik untuk menyaring daftar di bawah.</p>' +
       '</div>' +
       '<div class="chart-header-meta">' +
       '<span class="sample-marker">' + escapeHtml(windowReadout) + '</span>' +
-      '<div class="chart-legend" aria-label="Alert source categories">' +
-      '<span class="legend-item"><span class="swatch swatch-auth" aria-hidden="true"></span>Auth</span>' +
-      '<span class="legend-item"><span class="swatch swatch-edr" aria-hidden="true"></span>Endpoint</span>' +
-      '<span class="legend-item"><span class="swatch swatch-net" aria-hidden="true"></span>Network</span>' +
-      '<span class="legend-item"><span class="swatch-line" aria-hidden="true"></span>Baseline (24/h)</span>' +
+      '<div class="chart-legend" aria-label="Kategori sumber peringatan">' +
+      '<span class="legend-item"><span class="swatch swatch-auth" aria-hidden="true"></span>Login &amp; Akun</span>' +
+      '<span class="legend-item"><span class="swatch swatch-edr" aria-hidden="true"></span>Perangkat</span>' +
+      '<span class="legend-item"><span class="swatch swatch-net" aria-hidden="true"></span>Jaringan</span>' +
+      '<span class="legend-item"><span class="swatch-line" aria-hidden="true"></span>Batas Normal (24/jam)</span>' +
       '</div>' +
       '</div>' +
       '</div>' +
@@ -713,8 +803,8 @@
       '<div class="bars-stage">' +
       '<div class="baseline-rule" style="bottom:' +
       baselinePct +
-      '%" aria-hidden="true"><span class="baseline-tag mono">24/h baseline</span></div>' +
-      '<div class="bars-grid" role="group" aria-label="Hourly alert volume filter bars">' +
+      '%" aria-hidden="true"><span class="baseline-tag mono">Batas normal 24/jam</span></div>' +
+      '<div class="bars-grid" role="group" aria-label="Grafik jumlah peringatan per jam">' +
       barsHtml +
       '</div>' +
       '</div>' +
@@ -728,7 +818,7 @@
       state.selectedHour !== null;
 
     clearZone.innerHTML = hasFilters
-      ? '<button type="button" class="btn btn-compact" data-action="reset-triage-filters">Clear Filters' +
+      ? '<button type="button" class="btn btn-compact" data-action="reset-triage-filters">Hapus Filter' +
       (state.selectedHour ? ' <span class="mono">(' + escapeHtml(state.selectedHour) + ')</span>' : '') +
       '</button>'
       : '';
@@ -737,9 +827,9 @@
     if (filtered.length === 0) {
       wbZone.innerHTML =
         '<section class="state-panel">' +
-        '<h2 class="state-title">No alerts match your active filter criteria</h2>' +
-        '<p class="state-desc">Zero alerts matched the current combination of search text, severity, disposition, or hour bucket. Clear the active filters to return to the full sample queue.</p>' +
-        '<button type="button" class="btn btn-primary" data-action="reset-triage-filters">Clear Active Filters</button>' +
+        '<h2 class="state-title">Tidak ada peringatan yang cocok dengan filter</h2>' +
+        '<p class="state-desc">Coba hapus atau ubah kata kunci, tingkat bahaya, atau jam yang dipilih untuk melihat semua peringatan kembali.</p>' +
+        '<button type="button" class="btn btn-primary" data-action="reset-triage-filters">Tampilkan Semua Peringatan</button>' +
         '</section>';
       return;
     }
@@ -749,17 +839,20 @@
         return a.id === state.selectedAlertId;
       }) || filtered[0];
 
+    var plainGuide = getPlainAlertGuide(activeAlert);
+
     var rowsHtml = filtered
       .map(function (alert) {
         var isSel = activeAlert.id === alert.id;
+        var rowGuide = getPlainAlertGuide(alert);
         return (
           '<tr class="triage-row' +
           (isSel ? ' triage-row-selected' : '') +
           '">' +
-          '<td data-label="Severity">' +
+          '<td data-label="Bahaya">' +
           renderSeverityBadge(alert.severity) +
           '</td>' +
-          '<td data-label="Detection">' +
+          '<td data-label="Kejadian">' +
           '<button type="button" class="row-select-btn" data-action="select-alert" data-alert-id="' +
           escapeHtml(alert.id) +
           '"' +
@@ -768,32 +861,30 @@
           '<span class="alert-id-line mono">' +
           escapeHtml(alert.id) +
           ' · ' +
-          escapeHtml(alert.mitreTechniqueId) +
-          ' (' +
-          escapeHtml(alert.mitreTactic) +
-          ')</span>' +
+          escapeHtml(formatTacticLabel(alert.mitreTactic)) +
+          '</span>' +
           '<span class="alert-title-text">' +
-          escapeHtml(alert.title) +
+          escapeHtml(rowGuide.headline) +
           '</span>' +
           '</button>' +
           '</td>' +
-          '<td data-label="Host & Source">' +
+          '<td data-label="Perangkat">' +
           '<div class="host-cell">' +
           '<span class="mono host-name">' +
           escapeHtml(alert.affectedHost) +
           '</span>' +
-          (alert.hostIsolated ? '<span class="status-tag status-ok">Isolated</span>' : '') +
-          '<span class="mono ip-sub">src ' +
+          (alert.hostIsolated ? '<span class="status-tag status-ok">Diisolasi</span>' : '') +
+          '<span class="mono ip-sub">dari ' +
           escapeHtml(alert.sourceIp) +
           '</span>' +
           '</div>' +
           '</td>' +
-          '<td data-label="Events"><span class="mono">' +
+          '<td data-label="Jumlah"><span class="mono">' +
           alert.eventCount +
-          ' events</span><span class="ip-sub mono">' +
+          ' kali</span><span class="ip-sub mono">' +
           escapeHtml(alert.hourBucket) +
           ' UTC</span></td>' +
-          '<td data-label="Disposition"><span class="status-tag">' +
+          '<td data-label="Status"><span class="status-tag">' +
           escapeHtml(formatDisposition(alert.disposition)) +
           '</span></td>' +
           '</tr>'
@@ -805,10 +896,10 @@
       activeAlert.disposition === 'unacknowledged'
         ? '<button type="button" class="btn btn-primary" data-action="set-disposition" data-alert-id="' +
         escapeHtml(activeAlert.id) +
-        '" data-disposition="investigating">Acknowledge &amp; Investigate</button>'
+        '" data-disposition="investigating">Mulai Periksa</button>'
         : '<button type="button" class="btn" data-action="set-disposition" data-alert-id="' +
         escapeHtml(activeAlert.id) +
-        '" data-disposition="unacknowledged">Return to Unacknowledged</button>';
+        '" data-disposition="unacknowledged">Tandai Belum Dicek</button>';
 
     var inspectorCls =
       'panel inspector-panel' + (state.mobileInspectorOpen ? ' inspector-open-mobile' : '');
@@ -817,14 +908,14 @@
       '<div class="workbench-split">' +
       '<section class="panel queue-panel" aria-labelledby="queue-heading">' +
       '<div class="panel-header">' +
-      '<h2 id="queue-heading" class="section-heading"><span class="panel-index">03</span>Priority Alert Queue (' +
+      '<h2 id="queue-heading" class="section-heading"><span class="panel-index">03</span>Daftar Peringatan (' +
       filtered.length +
       ')</h2>' +
-      '<span class="queue-hint">Select any alert row to inspect evidence</span>' +
+      '<span class="queue-hint">Klik salah satu baris untuk melihat penjelasan lengkap</span>' +
       '</div>' +
       '<div class="queue-table-wrap">' +
       '<table class="queue-table">' +
-      '<thead><tr><th scope="col">Severity</th><th scope="col">Detection &amp; MITRE</th><th scope="col">Affected Host &amp; Source</th><th scope="col">Count / Bucket</th><th scope="col">Status</th></tr></thead>' +
+      '<thead><tr><th scope="col">Bahaya</th><th scope="col">Apa yang Terjadi</th><th scope="col">Perangkat &amp; Asal</th><th scope="col">Jumlah</th><th scope="col">Status</th></tr></thead>' +
       '<tbody>' +
       rowsHtml +
       '</tbody>' +
@@ -835,10 +926,10 @@
       inspectorCls +
       '" aria-labelledby="inspector-heading">' +
       '<div class="panel-header">' +
-      '<h2 id="inspector-heading" class="section-heading"><span class="panel-index">04</span>Evidence Inspector: <span class="mono">' +
+      '<h2 id="inspector-heading" class="section-heading"><span class="panel-index">04</span>Penjelasan Peringatan: <span class="mono">' +
       escapeHtml(activeAlert.id) +
       '</span></h2>' +
-      '<button type="button" class="btn btn-compact mobile-close-btn" data-action="close-inspector" aria-label="Close evidence inspector">Close</button>' +
+      '<button type="button" class="btn btn-compact mobile-close-btn" data-action="close-inspector" aria-label="Tutup panel detail">Tutup</button>' +
       '</div>' +
       '<div class="inspector-body">' +
       '<div class="inspector-badges">' +
@@ -846,26 +937,56 @@
       '<span class="status-tag">' +
       escapeHtml(formatDisposition(activeAlert.disposition)) +
       '</span>' +
-      (activeAlert.hostIsolated ? '<span class="status-tag status-ok">Host Contained</span>' : '') +
+      (activeAlert.hostIsolated ? '<span class="status-tag status-ok">Jaringan Diputus</span>' : '') +
       (activeAlert.linkedIncidentId
-        ? '<a href="#incidents" class="status-tag inspector-inc-link mono">Case ' +
+        ? '<a href="#incidents" class="status-tag inspector-inc-link mono">Kasus ' +
         escapeHtml(activeAlert.linkedIncidentId) +
         '</a>'
         : '') +
       '</div>' +
       '<h3 class="inspector-alert-title">' +
-      escapeHtml(activeAlert.title) +
+      escapeHtml(plainGuide.headline) +
       '</h3>' +
+      '<div class="plain-summary-box">' +
+      '<div class="plain-summary-item"><span class="plain-summary-label">Apa yang terjadi?</span><p class="plain-summary-text">' +
+      escapeHtml(plainGuide.whatHappened) +
+      '</p></div>' +
+      '<div class="plain-summary-item"><span class="plain-summary-label">Mengapa ini penting?</span><p class="plain-summary-text">' +
+      escapeHtml(plainGuide.impact) +
+      '</p></div>' +
+      '<div class="plain-summary-item"><span class="plain-summary-label">Saran tindakan</span><p class="plain-summary-text">' +
+      escapeHtml(plainGuide.advice) +
+      '</p></div>' +
+      '</div>' +
       '<dl class="evidence-grid">' +
-      '<div class="ev-item"><dt>MITRE Technique</dt><dd class="mono">' +
+      '<div class="ev-item"><dt>Perangkat Terdampak</dt><dd class="mono">' +
+      escapeHtml(activeAlert.affectedHost) +
+      '</dd></div>' +
+      '<div class="ev-item"><dt>Alamat Pengirim</dt><dd class="mono">' +
+      escapeHtml(activeAlert.sourceIp) +
+      '</dd></div>' +
+      '<div class="ev-item"><dt>Jumlah Kejadian</dt><dd class="mono">' +
+      activeAlert.eventCount +
+      ' kali (' +
+      escapeHtml(activeAlert.hourBucket) +
+      ' UTC)</dd></div>' +
+      '<div class="ev-item"><dt>Kategori Ancaman</dt><dd>' +
+      escapeHtml(formatTacticLabel(activeAlert.mitreTactic)) +
+      '</dd></div>' +
+      '</dl>' +
+      '<details class="tech-details">' +
+      '<summary class="tech-summary">Lihat Detail Teknis (untuk Tim IT)</summary>' +
+      '<div class="tech-details-body">' +
+      '<p class="tech-title-raw mono">' +
+      escapeHtml(activeAlert.title) +
+      '</p>' +
+      '<dl class="evidence-grid">' +
+      '<div class="ev-item"><dt>Teknik MITRE</dt><dd class="mono">' +
       escapeHtml(activeAlert.mitreTechniqueId) +
       ' · ' +
       escapeHtml(activeAlert.mitreTechniqueName) +
       '</dd></div>' +
-      '<div class="ev-item"><dt>Target Endpoint</dt><dd class="mono">' +
-      escapeHtml(activeAlert.affectedHost) +
-      '</dd></div>' +
-      '<div class="ev-item"><dt>Network Tuple</dt><dd class="mono">' +
+      '<div class="ev-item"><dt>Jalur Jaringan</dt><dd class="mono">' +
       escapeHtml(activeAlert.sourceIp) +
       ' -&gt; ' +
       escapeHtml(activeAlert.destinationIp) +
@@ -874,46 +995,48 @@
       ' (' +
       escapeHtml(activeAlert.protocol) +
       ')</dd></div>' +
-      '<div class="ev-item"><dt>Observed Window</dt><dd class="mono">' +
+      '<div class="ev-item ev-full"><dt>Rentang Waktu (UTC)</dt><dd class="mono">' +
       escapeHtml(activeAlert.firstSeenUtc) +
-      ' to ' +
+      ' s/d ' +
       escapeHtml(activeAlert.lastSeenUtc) +
       '</dd></div>' +
-      '<div class="ev-item ev-full"><dt>Process Image</dt><dd class="mono break-all">' +
+      '<div class="ev-item ev-full"><dt>Program / Proses</dt><dd class="mono break-all">' +
       escapeHtml(activeAlert.processName) +
       '</dd></div>' +
-      '<div class="ev-item ev-full"><dt>Process SHA-256</dt><dd class="mono break-all">' +
+      '<div class="ev-item ev-full"><dt>Sidik Jari File (SHA-256)</dt><dd class="mono break-all">' +
       escapeHtml(activeAlert.processSha256) +
       '</dd></div>' +
       '</dl>' +
       '<div class="payload-box">' +
       '<div class="payload-head">' +
-      '<span class="field-label">Raw Event Payload [SAMPLE TELEMETRY]</span>' +
+      '<span class="field-label">Data Log Mentah [SAMPLE TELEMETRY]</span>' +
       '<button type="button" class="btn btn-compact" data-action="pivot-logs" data-query="' +
       escapeHtml(activeAlert.affectedHost) +
-      '">Pivot Host in Log Stream</button>' +
+      '">Cek di Catatan Aktivitas</button>' +
       '</div>' +
       '<pre class="payload-pre mono">' +
       escapeHtml(activeAlert.rawPayload) +
       '</pre>' +
       '</div>' +
+      '</div>' +
+      '</details>' +
       '<div class="inspector-actions">' +
       ackBtnHtml +
       '<button type="button" class="btn btn-danger" data-action="toggle-isolation" data-alert-id="' +
       escapeHtml(activeAlert.id) +
       '">' +
-      (activeAlert.hostIsolated ? 'Lift Host Isolation' : 'Isolate Endpoint') +
+      (activeAlert.hostIsolated ? 'Sambungkan Kembali Perangkat' : 'Putuskan Jaringan Perangkat') +
       '</button>' +
       '<button type="button" class="btn" data-action="promote-incident" data-alert-id="' +
       escapeHtml(activeAlert.id) +
       '">' +
       (activeAlert.linkedIncidentId
-        ? 'Linked to ' + escapeHtml(activeAlert.linkedIncidentId)
-        : 'Promote to Incident') +
+        ? 'Lihat Kasus ' + escapeHtml(activeAlert.linkedIncidentId)
+        : 'Buat Kasus Insiden') +
       '</button>' +
       '<button type="button" class="btn" data-action="set-disposition" data-alert-id="' +
       escapeHtml(activeAlert.id) +
-      '" data-disposition="suppressed">Suppress False Positive</button>' +
+      '" data-disposition="suppressed">Abaikan (Bukan Ancaman)</button>' +
       '</div>' +
       '</div>' +
       '</aside>' +
@@ -945,8 +1068,8 @@
       '<div class="page-stack">' +
       '<header class="page-head">' +
       '<div>' +
-      '<div class="title-row"><h1>Log Stream Explorer</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
-      '<p class="page-lead">Inspect normalized syslog and audit frames across collector facilities, pivot by endpoint or IP, and export filtered slices.</p>' +
+      '<div class="title-row"><h1>Catatan Aktivitas Sistem</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
+      '<p class="page-lead">Pantau rekaman aktivitas login, perangkat, DNS, dan firewall, atau cari kejadian berdasarkan nama perangkat dan alamat IP.</p>' +
       '</div>' +
       '<div id="logs-header-actions" class="stream-controls"></div>' +
       '</header>';
@@ -959,44 +1082,44 @@
 
     main.innerHTML =
       headHtml +
-      '<section class="panel query-panel" aria-label="Log stream query controls">' +
+      '<section class="panel query-panel" aria-label="Filter catatan aktivitas">' +
       '<div class="query-grid">' +
       '<div class="field-group query-main">' +
-      '<label class="field-label" for="log-query-input">Filter by host, IP, protocol, or raw payload substring</label>' +
-      '<input id="log-query-input" type="search" class="field-input mono" placeholder="e.g. prod-auth-gw-01.internal, 198.51.100.42, EventID=10" value="' +
+      '<label class="field-label" for="log-query-input">Cari nama perangkat, alamat IP, atau kata kunci</label>' +
+      '<input id="log-query-input" type="search" class="field-input mono" placeholder="Contoh: prod-auth-gw-01.internal, 198.51.100.42" value="' +
       escapeHtml(state.logSearchQuery) +
       '">' +
       '</div>' +
       '<div class="field-group">' +
-      '<label class="field-label" for="log-facility">Facility</label>' +
+      '<label class="field-label" for="log-facility">Sumber</label>' +
       '<select id="log-facility" class="field-select">' +
-      '<option value="all">All facilities</option>' +
-      '<option value="auth">auth</option>' +
-      '<option value="edr">edr</option>' +
-      '<option value="dns">dns</option>' +
-      '<option value="firewall">firewall</option>' +
-      '<option value="k8s-audit">k8s-audit</option>' +
+      '<option value="all">Semua sumber</option>' +
+      '<option value="auth">Login (auth)</option>' +
+      '<option value="edr">Perangkat (edr)</option>' +
+      '<option value="dns">DNS (dns)</option>' +
+      '<option value="firewall">Firewall</option>' +
+      '<option value="k8s-audit">Cluster (k8s-audit)</option>' +
       '</select>' +
       '</div>' +
       '<div class="field-group">' +
-      '<label class="field-label" for="log-action">Action</label>' +
+      '<label class="field-label" for="log-action">Tindakan</label>' +
       '<select id="log-action" class="field-select">' +
-      '<option value="all">All actions</option>' +
-      '<option value="AUTH_FAIL">AUTH_FAIL</option>' +
-      '<option value="EXEC">EXEC</option>' +
-      '<option value="DENY">DENY</option>' +
-      '<option value="QUERY">QUERY</option>' +
-      '<option value="ALLOW">ALLOW</option>' +
+      '<option value="all">Semua tindakan</option>' +
+      '<option value="AUTH_FAIL">Gagal Login</option>' +
+      '<option value="EXEC">Jalankan Program</option>' +
+      '<option value="DENY">Diblokir</option>' +
+      '<option value="QUERY">Cek DNS</option>' +
+      '<option value="ALLOW">Diizinkan</option>' +
       '</select>' +
       '</div>' +
       '<div class="field-group">' +
-      '<label class="field-label" for="log-severity">Severity</label>' +
+      '<label class="field-label" for="log-severity">Tingkat Bahaya</label>' +
       '<select id="log-severity" class="field-select">' +
-      '<option value="all">All severities</option>' +
-      '<option value="critical">Critical</option>' +
-      '<option value="high">High</option>' +
-      '<option value="medium">Medium</option>' +
-      '<option value="low">Low</option>' +
+      '<option value="all">Semua tingkat</option>' +
+      '<option value="critical">Kritis</option>' +
+      '<option value="high">Tinggi</option>' +
+      '<option value="medium">Sedang</option>' +
+      '<option value="low">Rendah</option>' +
       '</select>' +
       '</div>' +
       '</div>' +
@@ -1029,11 +1152,11 @@
       '<span class="tail-indicator' +
       (state.liveTailRunning ? ' tail-indicator-live' : '') +
       '" aria-hidden="true"></span>' +
-      (state.liveTailRunning ? 'Pause Live Tail' : 'Resume Live Tail') +
+      (state.liveTailRunning ? 'Jeda Pantau Langsung' : 'Pantau Langsung') +
       '</button>' +
       '<button type="button" class="btn" data-action="export-logs"' +
       disabledAttr +
-      '>Export JSON (' +
+      '>Unduh JSON (' +
       filtered.length +
       ')</button>';
   }
@@ -1064,20 +1187,20 @@
       state.logSeverity !== 'all';
 
     pivotsZone.innerHTML =
-      '<span class="pivot-caption">Quick pivots:</span>' +
+      '<span class="pivot-caption">Filter cepat:</span>' +
       '<button type="button" class="btn btn-compact mono" data-action="quick-log-search" data-term="win-fin-ws14.internal">win-fin-ws14.internal</button>' +
       '<button type="button" class="btn btn-compact mono" data-action="quick-log-search" data-term="203.0.113.88">203.0.113.88</button>' +
       '<button type="button" class="btn btn-compact mono" data-action="quick-log-search" data-term="lsass.exe">lsass.exe</button>' +
       (hasFilters
-        ? '<button type="button" class="btn btn-compact" data-action="reset-log-filters">Reset Query</button>'
+        ? '<button type="button" class="btn btn-compact" data-action="reset-log-filters">Hapus Filter</button>'
         : '');
 
     if (filtered.length === 0) {
       resultsZone.innerHTML =
         '<section class="state-panel">' +
-        '<h2 class="state-title">Zero log entries matched your query</h2>' +
-        '<p class="state-desc">No events in the sample buffer matched the current substring or facility/action filters. Reset the query to inspect all ingested events.</p>' +
-        '<button type="button" class="btn btn-primary" data-action="reset-log-filters">Reset Log Query</button>' +
+        '<h2 class="state-title">Tidak ada catatan yang cocok</h2>' +
+        '<p class="state-desc">Tidak ada catatan aktivitas yang sesuai dengan pencarian atau filter yang dipilih. Hapus filter untuk melihat semua catatan.</p>' +
+        '<button type="button" class="btn btn-primary" data-action="reset-log-filters">Tampilkan Semua Catatan</button>' +
         '</section>';
       return;
     }
@@ -1103,11 +1226,11 @@
           escapeHtml(entry.timestampUtc) +
           '</span>' +
           renderSeverityBadge(entry.severity) +
-          '<span class="status-tag mono">' +
-          escapeHtml(entry.facility) +
+          '<span class="status-tag">' +
+          escapeHtml(formatFacilityLabel(entry.facility)) +
           '</span>' +
-          '<span class="status-tag mono">' +
-          escapeHtml(entry.action) +
+          '<span class="status-tag">' +
+          escapeHtml(formatActionLabel(entry.action)) +
           '</span>' +
           '<span class="log-host mono">' +
           escapeHtml(entry.host) +
@@ -1120,27 +1243,32 @@
             ? '<div class="log-detail" id="raw-' +
             escapeHtml(entry.id) +
             '">' +
-            '<div class="detail-meta mono"><span>Event ID: ' +
+            '<div class="detail-meta mono"><span>ID Catatan: ' +
             escapeHtml(entry.id) +
-            '</span><span>Tuple: ' +
+            '</span><span>Dari ' +
             escapeHtml(entry.sourceIp) +
-            ' -&gt; ' +
+            ' ke ' +
             escapeHtml(entry.destinationIp) +
             ' (' +
             escapeHtml(entry.protocol) +
             ')</span></div>' +
+            '<details class="tech-details">' +
+            '<summary class="tech-summary">Lihat Data Log Mentah (Syslog)</summary>' +
+            '<div class="tech-details-body">' +
             '<pre class="raw-syslog mono">' +
             escapeHtml(entry.rawSyslog) +
             '</pre>' +
+            '</div>' +
+            '</details>' +
             '<div class="detail-pivots">' +
             '<button type="button" class="btn btn-compact" data-action="quick-log-search" data-term="' +
             escapeHtml(entry.host) +
-            '">Filter Host (' +
+            '">Cari Perangkat Ini (' +
             escapeHtml(entry.host) +
             ')</button>' +
             '<button type="button" class="btn btn-compact" data-action="quick-log-search" data-term="' +
             escapeHtml(entry.sourceIp) +
-            '">Filter Source IP (' +
+            '">Cari IP Pengirim (' +
             escapeHtml(entry.sourceIp) +
             ')</button>' +
             '</div>' +
@@ -1154,11 +1282,11 @@
     resultsZone.innerHTML =
       '<section class="panel" aria-labelledby="stream-results-heading">' +
       '<div class="panel-header">' +
-      '<h2 id="stream-results-heading" class="section-heading"><span class="panel-index">01</span>Ingested Event Buffer (' +
+      '<h2 id="stream-results-heading" class="section-heading"><span class="panel-index">01</span>Daftar Catatan Aktivitas (' +
       filtered.length +
-      ' events)</h2>' +
-      '<span class="stream-status mono">Tail status: ' +
-      (state.liveTailRunning ? 'LIVE (2.5s interval)' : 'PAUSED') +
+      ' catatan)</h2>' +
+      '<span class="stream-status mono">Status: ' +
+      (state.liveTailRunning ? 'LIVE (tiap 2.5 detik)' : 'DIJEDA') +
       '</span>' +
       '</div>' +
       '<div class="log-list">' +
@@ -1187,10 +1315,10 @@
       '<div class="page-stack">' +
       '<header class="page-head">' +
       '<div>' +
-      '<div class="title-row"><h1>SIGMA Correlation Rules</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
-      '<p class="page-lead">Manage active detection coverage across MITRE ATT&amp;CK tactics, inspect YAML correlation logic, and author new rules.</p>' +
+      '<div class="title-row"><h1>Aturan Deteksi Otomatis</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
+      '<p class="page-lead">Atur kondisi apa saja yang memicu peringatan keamanan secara otomatis, nyalakan atau matikan aturan, atau buat aturan baru.</p>' +
       '</div>' +
-      '<button type="button" id="open-rule-modal-btn" class="btn btn-primary" data-action="open-rule-modal">Create Detection Rule</button>' +
+      '<button type="button" id="open-rule-modal-btn" class="btn btn-primary" data-action="open-rule-modal">Buat Aturan Baru</button>' +
       '</header>';
 
     if (state.telemetryState !== 'sample') {
@@ -1201,10 +1329,10 @@
     main.innerHTML =
       headHtml +
       '<div id="rules-tactics-zone"></div>' +
-      '<section class="panel rules-filter-bar" aria-label="Search detection rules">' +
+      '<section class="panel rules-filter-bar" aria-label="Cari aturan deteksi">' +
       '<div class="field-group">' +
-      '<label class="field-label" for="rule-search-input">Search by rule ID, title, MITRE technique, or log source</label>' +
-      '<input id="rule-search-input" type="search" class="field-input" placeholder="e.g. RUL-104, LSASS, T1003.001, kubernetes" value="' +
+      '<label class="field-label" for="rule-search-input">Cari berdasarkan nama aturan, ID, atau sumber catatan</label>' +
+      '<input id="rule-search-input" type="search" class="field-input" placeholder="Contoh: RUL-104, LSASS, kubernetes" value="' +
       escapeHtml(state.ruleSearch) +
       '">' +
       '</div>' +
@@ -1249,13 +1377,13 @@
           String(active) +
           '">' +
           '<span class="tactic-name">' +
-          escapeHtml(tactic) +
+          escapeHtml(formatTacticLabel(tactic)) +
           '</span>' +
           '<span class="tactic-stat mono">' +
           st.enabled +
           '/' +
           st.total +
-          ' active</span>' +
+          ' aktif</span>' +
           '</button>'
         );
       })
@@ -1264,12 +1392,12 @@
     tacticsZone.innerHTML =
       '<section class="panel" aria-labelledby="tactic-heading">' +
       '<div class="panel-header">' +
-      '<h2 id="tactic-heading" class="section-heading"><span class="panel-index">01</span>MITRE ATT&amp;CK Tactic Coverage (Select tactic to filter)</h2>' +
+      '<h2 id="tactic-heading" class="section-heading"><span class="panel-index">01</span>Kategori Ancaman (Klik untuk menyaring)</h2>' +
       (state.ruleTactic !== 'all'
-        ? '<button type="button" class="btn btn-compact" data-action="clear-tactic">Show All Tactics</button>'
+        ? '<button type="button" class="btn btn-compact" data-action="clear-tactic">Tampilkan Semua</button>'
         : '') +
       '</div>' +
-      '<div class="tactic-strip" role="group" aria-label="MITRE ATT&CK tactic filters">' +
+      '<div class="tactic-strip" role="group" aria-label="Filter kategori ancaman">' +
       tilesHtml +
       '</div>' +
       '</section>';
@@ -1278,15 +1406,15 @@
     if (filtered.length === 0) {
       resultsZone.innerHTML =
         '<section class="state-panel">' +
-        '<h2 class="state-title">No detection rules match your filter</h2>' +
-        '<p class="state-desc">Clear the active tactic or search filter to display all configured correlation rules.</p>' +
-        '<button type="button" class="btn btn-primary" data-action="reset-rule-filters">Reset Rule Filters</button>' +
+        '<h2 class="state-title">Tidak ada aturan yang cocok</h2>' +
+        '<p class="state-desc">Hapus filter kategori atau kata kunci pencarian untuk melihat semua aturan deteksi.</p>' +
+        '<button type="button" class="btn btn-primary" data-action="reset-rule-filters">Tampilkan Semua Aturan</button>' +
         '</section>';
       return;
     }
 
     resultsZone.innerHTML =
-      '<section class="rules-list" aria-label="Configured detection rules">' +
+      '<section class="rules-list" aria-label="Daftar aturan deteksi">' +
       filtered
         .map(function (rule) {
           var expanded = state.expandedRuleId === rule.id;
@@ -1301,10 +1429,8 @@
             escapeHtml(rule.id) +
             '</span>' +
             renderSeverityBadge(rule.severity) +
-            '<span class="status-tag mono">' +
-            escapeHtml(rule.mitreTechniqueId) +
-            ' · ' +
-            escapeHtml(rule.mitreTactic) +
+            '<span class="status-tag">' +
+            escapeHtml(formatTacticLabel(rule.mitreTactic)) +
             '</span>' +
             '<span class="status-tag mono">' +
             escapeHtml(rule.logSource) +
@@ -1313,18 +1439,18 @@
             '<h3 class="rule-title">' +
             escapeHtml(rule.name) +
             '</h3>' +
-            '<p class="rule-fp-note">Tuning note: ' +
+            '<p class="rule-fp-note">Catatan pengecualian: ' +
             escapeHtml(rule.falsePositiveNote) +
             '</p>' +
             '</div>' +
             '<div class="rule-controls">' +
-            '<div class="rule-metrics mono"><span>Threshold: &gt;= ' +
+            '<div class="rule-metrics mono"><span>Pemicu: &gt;= ' +
             rule.thresholdCount +
-            ' in ' +
+            ' kejadian dalam ' +
             rule.windowMinutes +
-            'm</span><span>24h hits: ' +
+            ' menit</span><span>Tercatat 24 jam: ' +
             rule.hits24h +
-            ' [SAMPLE]</span></div>' +
+            ' kali [SAMPLE]</span></div>' +
             '<div class="rule-buttons">' +
             '<button type="button" role="switch" class="btn btn-compact' +
             (rule.enabled ? ' btn-primary' : '') +
@@ -1333,16 +1459,16 @@
             '" aria-checked="' +
             String(rule.enabled) +
             '" aria-label="' +
-            escapeHtml('Toggle rule ' + rule.id + ' ' + rule.name) +
+            escapeHtml('Aktifkan atau matikan aturan ' + rule.id + ' ' + rule.name) +
             '">' +
-            (rule.enabled ? 'Enabled' : 'Disabled') +
+            (rule.enabled ? 'Aktif' : 'Nonaktif') +
             '</button>' +
             '<button type="button" class="btn btn-compact" data-action="toggle-rule-yaml" data-rule-id="' +
             escapeHtml(rule.id) +
             '" aria-expanded="' +
             String(expanded) +
             '">' +
-            (expanded ? 'Hide SIGMA YAML' : 'Inspect SIGMA YAML') +
+            (expanded ? 'Tutup Kode Teknis' : 'Lihat Kode Teknis (YAML)') +
             '</button>' +
             '</div>' +
             '</div>' +
@@ -1365,10 +1491,10 @@
       '<div class="page-stack">' +
       '<header class="page-head">' +
       '<div>' +
-      '<div class="title-row"><h1>Incident Response Case Board</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
-      '<p class="page-lead">Coordinate containment playbooks, update case lifecycle stages, and record station responder notes.</p>' +
+      '<div class="title-row"><h1>Penanganan Kasus Insiden</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
+      '<p class="page-lead">Pantau langkah penanganan masalah keamanan, ubah status kasus, dan catat perkembangan investigasi tim.</p>' +
       '</div>' +
-      '<a href="#triage" class="btn">Promote Alerts from Triage</a>' +
+      '<a href="#triage" class="btn">Kembali ke Peringatan</a>' +
       '</header>';
 
     if (state.telemetryState !== 'sample') {
@@ -1391,16 +1517,16 @@
     if (!tabsZone || !boardZone) return;
 
     var stages = [
-      { key: 'all', label: 'All Stages (' + state.incidents.length + ')' },
-      { key: 'open', label: 'Open' },
-      { key: 'containment', label: 'Containment' },
-      { key: 'eradicated', label: 'Eradicated' },
-      { key: 'closed', label: 'Closed' }
+      { key: 'all', label: 'Semua Status (' + state.incidents.length + ')' },
+      { key: 'open', label: 'Terbuka' },
+      { key: 'containment', label: 'Penahanan' },
+      { key: 'eradicated', label: 'Pembersihan' },
+      { key: 'closed', label: 'Selesai' }
     ];
 
     tabsZone.innerHTML =
-      '<section class="panel status-bar" aria-label="Filter incidents by lifecycle stage">' +
-      '<div class="status-tabs" role="group" aria-label="Incident stage filters">' +
+      '<section class="panel status-bar" aria-label="Filter kasus berdasarkan status">' +
+      '<div class="status-tabs" role="group" aria-label="Filter status kasus">' +
       stages
         .map(function (s) {
           var active = state.incidentStatusFilter === s.key;
@@ -1427,11 +1553,11 @@
     if (filtered.length === 0) {
       boardZone.innerHTML =
         '<section class="state-panel">' +
-        '<h2 class="state-title">No cases in "' +
+        '<h2 class="state-title">Tidak ada kasus dengan status "' +
         escapeHtml(formatIncidentStatus(state.incidentStatusFilter)) +
-        '" stage</h2>' +
-        '<p class="state-desc">Switch back to All Stages to view active and historical response cases.</p>' +
-        '<button type="button" class="btn btn-primary" data-action="set-incident-filter" data-stage="all">Show All Cases</button>' +
+        '"</h2>' +
+        '<p class="state-desc">Pilih Semua Status untuk melihat seluruh kasus yang sedang ditangani maupun yang sudah selesai.</p>' +
+        '<button type="button" class="btn btn-primary" data-action="set-incident-filter" data-stage="all">Tampilkan Semua Kasus</button>' +
         '</section>';
       return;
     }
@@ -1467,9 +1593,9 @@
           '<strong class="case-card-title">' +
           escapeHtml(inc.title) +
           '</strong>' +
-          '<div class="case-card-foot mono"><span>Owner: ' +
+          '<div class="case-card-foot mono"><span>Penanggung jawab: ' +
           escapeHtml(inc.ownerStation) +
-          '</span><span>Playbook: ' +
+          '</span><span>Langkah: ' +
           doneCount +
           '/' +
           inc.playbook.length +
@@ -1536,34 +1662,34 @@
       '<section class="panel case-workspace" aria-labelledby="case-detail-heading">' +
       '<div class="panel-header">' +
       '<div>' +
-      '<h2 id="case-detail-heading" class="section-heading"><span class="panel-index">CASE</span><span class="mono">' +
+      '<h2 id="case-detail-heading" class="section-heading"><span class="panel-index">KASUS</span><span class="mono">' +
       escapeHtml(current.id) +
       '</span>: ' +
       escapeHtml(current.title) +
       '</h2>' +
-      '<p class="case-opened mono">Opened ' +
+      '<p class="case-opened mono">Dibuka ' +
       escapeHtml(current.openedUtc) +
-      ' · Assigned station ' +
+      ' · Petugas ' +
       escapeHtml(current.ownerStation) +
       '</p>' +
       '</div>' +
       '<div class="field-group stage-picker">' +
-      '<label class="field-label" for="case-stage-select">Lifecycle stage</label>' +
+      '<label class="field-label" for="case-stage-select">Status Penanganan</label>' +
       '<select id="case-stage-select" class="field-select" data-inc-id="' +
       escapeHtml(current.id) +
       '">' +
       '<option value="open"' +
       (current.status === 'open' ? ' selected' : '') +
-      '>Open</option>' +
+      '>Terbuka</option>' +
       '<option value="containment"' +
       (current.status === 'containment' ? ' selected' : '') +
-      '>Containment</option>' +
+      '>Penahanan</option>' +
       '<option value="eradicated"' +
       (current.status === 'eradicated' ? ' selected' : '') +
-      '>Eradicated</option>' +
+      '>Pembersihan</option>' +
       '<option value="closed"' +
       (current.status === 'closed' ? ' selected' : '') +
-      '>Closed</option>' +
+      '>Selesai</option>' +
       '</select>' +
       '</div>' +
       '</div>' +
@@ -1574,27 +1700,27 @@
       '<div class="meta-chips">' +
       current.affectedAssets
         .map(function (a) {
-          return '<span class="status-tag mono">Host: ' + escapeHtml(a) + '</span>';
+          return '<span class="status-tag mono">Perangkat: ' + escapeHtml(a) + '</span>';
         })
         .join('') +
       current.linkedAlertIds
         .map(function (aid) {
-          return '<span class="status-tag mono">Alert: ' + escapeHtml(aid) + '</span>';
+          return '<span class="status-tag mono">Peringatan: ' + escapeHtml(aid) + '</span>';
         })
         .join('') +
       '</div>' +
       '<div>' +
-      '<h3 class="sub-heading">Containment &amp; Eradication Playbook (' +
+      '<h3 class="sub-heading">Daftar Langkah Penanganan (' +
       curDone +
       '/' +
       current.playbook.length +
-      ' completed)</h3>' +
+      ' selesai)</h3>' +
       '<ul class="playbook-list">' +
       playbookHtml +
       '</ul>' +
       '</div>' +
       '<div>' +
-      '<h3 class="sub-heading">Responder Timeline Notes (' +
+      '<h3 class="sub-heading">Catatan Tim Penangan (' +
       current.notes.length +
       ')</h3>' +
       '<form id="incident-note-form" class="note-form" data-inc-id="' +
@@ -1605,7 +1731,7 @@
         : '') +
       '<div class="note-form-row">' +
       '<div class="field-group">' +
-      '<label class="field-label" for="responder-station">Station ID</label>' +
+      '<label class="field-label" for="responder-station">Peran Petugas</label>' +
       '<select id="responder-station" class="field-select mono">' +
       '<option value="[SOC-T1]"' +
       (state.noteAuthor === '[SOC-T1]' ? ' selected' : '') +
@@ -1619,12 +1745,12 @@
       '</select>' +
       '</div>' +
       '<div class="field-group">' +
-      '<label class="field-label" for="responder-note-input">Investigation finding or containment update</label>' +
-      '<input id="responder-note-input" type="text" class="field-input" placeholder="Record verified IOC, firewall rule ID, or containment result..." value="' +
+      '<label class="field-label" for="responder-note-input">Temuan atau perkembangan penanganan</label>' +
+      '<input id="responder-note-input" type="text" class="field-input" placeholder="Tulis hasil pemeriksaan atau langkah yang sudah dilakukan..." value="' +
       escapeHtml(state.noteDraft) +
       '">' +
       '</div>' +
-      '<button type="submit" class="btn btn-primary">Append Note</button>' +
+      '<button type="submit" class="btn btn-primary">Simpan Catatan</button>' +
       '</div>' +
       '</form>' +
       '<ul class="notes-list">' +
@@ -1721,21 +1847,21 @@
 
     if (!name) {
       if (errBox) {
-        errBox.textContent = 'Enter a descriptive detection rule name before saving.';
+        errBox.textContent = 'Isi nama aturan deteksi terlebih dahulu sebelum menyimpan.';
         errBox.hidden = false;
       }
       return;
     }
     if (!/^T\d{4}(\.\d{3})?$/i.test(tech)) {
       if (errBox) {
-        errBox.textContent = 'Enter a valid MITRE technique ID such as T1059 or T1059.001.';
+        errBox.textContent = 'Masukkan kode teknik MITRE yang valid, misalnya T1059 atau T1059.001.';
         errBox.hidden = false;
       }
       return;
     }
     if (!src) {
       if (errBox) {
-        errBox.textContent = 'Specify the collector log source (for example: linux / auditd).';
+        errBox.textContent = 'Isi sumber catatan log (contoh: linux / auditd).';
         errBox.hidden = false;
       }
       return;
@@ -1779,7 +1905,7 @@
     if (state.telemetryState !== 'sample') {
       state.telemetryState = 'sample';
     }
-    announce('Created and enabled detection rule ' + newRule.id + '.');
+    announce('Aturan deteksi ' + newRule.id + ' berhasil dibuat dan diaktifkan.');
     renderCurrentView(true);
   }
 
@@ -1790,15 +1916,16 @@
     if (!alert) return;
     if (alert.linkedIncidentId) {
       state.selectedIncidentId = alert.linkedIncidentId;
-      announce('Alert ' + alert.id + ' is already linked to ' + alert.linkedIncidentId + '.');
+      announce('Peringatan ' + alert.id + ' sudah terhubung ke kasus ' + alert.linkedIncidentId + '.');
       navigateTo('incidents');
       return;
     }
     var newIncId = 'INC-' + (311 + state.incidents.length);
     var nowUtc = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    var guide = getPlainAlertGuide(alert);
     var created = {
       id: newIncId,
-      title: alert.title + ' (' + alert.affectedHost + ')',
+      title: guide.headline + ' (' + alert.affectedHost + ')',
       severity: alert.severity,
       status: 'open',
       ownerStation: '[SOC-T1]',
@@ -1806,30 +1933,27 @@
       affectedAssets: [alert.affectedHost],
       linkedAlertIds: [alert.id],
       summary:
-        'Promoted from ' +
-        alert.id +
-        ' (' +
-        alert.mitreTechniqueId +
-        ' ' +
-        alert.mitreTechniqueName +
-        ') from source ' +
+        guide.whatHappened +
+        ' Sumber: ' +
         alert.sourceIp +
-        ' [SAMPLE TELEMETRY].',
+        ' (' +
+        alert.id +
+        ') [SAMPLE TELEMETRY].',
       playbook: [
-        { id: newIncId + '-pb1', label: 'Validate raw telemetry for ' + alert.affectedHost, completed: true },
+        { id: newIncId + '-pb1', label: 'Periksa detail peringatan pada ' + alert.affectedHost, completed: true },
         {
           id: newIncId + '-pb2',
-          label: 'Contain source ' + alert.sourceIp + ' or isolate endpoint',
+          label: 'Putuskan jaringan perangkat atau blokir alamat ' + alert.sourceIp,
           completed: alert.hostIsolated
         },
-        { id: newIncId + '-pb3', label: 'Document root-cause indicators and close case', completed: false }
+        { id: newIncId + '-pb3', label: 'Catat penyebab utama dan tutup kasus jika sudah aman', completed: false }
       ],
       notes: [
         {
           id: newIncId + '-nt1',
           timestampUtc: nowUtc,
           authorStation: '[SOC-T1]',
-          body: 'Case created from triage queue for alert ' + alert.id + '.'
+          body: 'Kasus dibuat dari peringatan ' + alert.id + '.'
         }
       ]
     };
@@ -1837,7 +1961,7 @@
     state.incidents = [created].concat(state.incidents);
     alert.disposition = 'escalated';
     alert.linkedIncidentId = newIncId;
-    announce('Promoted ' + alert.id + ' to incident case ' + newIncId + '.');
+    announce('Peringatan ' + alert.id + ' dijadikan kasus insiden ' + newIncId + '.');
     renderCurrentView(false);
   }
 
@@ -1850,7 +1974,7 @@
     a.download = 'warden-sample-logs-' + rows.length + '.json';
     a.click();
     URL.revokeObjectURL(url);
-    announce('Exported ' + rows.length + ' log entries as JSON.');
+    announce('Berhasil mengunduh ' + rows.length + ' catatan aktivitas dalam format JSON.');
   }
 
   function bindEvents() {
@@ -1879,9 +2003,9 @@
         var next = state.theme === 'dark' ? 'light' : 'dark';
         applyTheme(next, true);
         announce(
-          'Theme switched to ' +
-          (next === 'dark' ? 'Solid Slate Dark' : 'Solid Stone Light') +
-          ' mode.'
+          'Tampilan diganti ke mode ' +
+          (next === 'dark' ? 'Gelap' : 'Terang') +
+          '.'
         );
       });
     }
@@ -1954,16 +2078,16 @@
         state.triageSeverity = 'all';
         state.selectedHour = null;
         state.triageSearch = '';
-        announce('Filtered queue to unacknowledged alerts.');
+        announce('Menampilkan peringatan yang belum dicek.');
         updateTriageDynamic();
       } else if (action === 'toggle-hour') {
         var hr = target.getAttribute('data-hour');
         if (state.selectedHour === hr) {
           state.selectedHour = null;
-          announce('Cleared hourly filter ' + hr + ' UTC.');
+          announce('Filter jam ' + hr + ' UTC dihapus.');
         } else {
           state.selectedHour = hr;
-          announce('Filtered triage queue to ' + hr + ' UTC window.');
+          announce('Menampilkan peringatan pada jam ' + hr + ' UTC.');
         }
         updateTriageDynamic();
       } else if (action === 'reset-triage-filters') {
@@ -1973,7 +2097,7 @@
         state.selectedHour = null;
         var sInput = document.getElementById('triage-search');
         if (sInput) sInput.value = '';
-        announce('Cleared all triage filters.');
+        announce('Semua filter peringatan dihapus.');
         updateTriageDynamic();
       } else if (action === 'select-alert') {
         state.selectedAlertId = target.getAttribute('data-alert-id');
@@ -1988,7 +2112,7 @@
         state.alerts.forEach(function (a) {
           if (a.id === aid) a.disposition = disp;
         });
-        announce('Alert ' + aid + ' marked as ' + disp + '.');
+        announce('Peringatan ' + aid + ' ditandai: ' + formatDisposition(disp) + '.');
         syncShellChrome();
         updateTriageDynamic();
       } else if (action === 'toggle-isolation') {
@@ -2003,8 +2127,8 @@
           });
           announce(
             nextIso
-              ? 'Network containment isolation enabled on ' + found.affectedHost + '.'
-              : 'Network containment isolation lifted on ' + found.affectedHost + '.'
+              ? 'Jaringan perangkat ' + found.affectedHost + ' diputus sementara.'
+              : 'Jaringan perangkat ' + found.affectedHost + ' disambungkan kembali.'
           );
           updateTriageDynamic();
         }
@@ -2013,7 +2137,7 @@
       } else if (action === 'pivot-logs') {
         state.logSearchQuery = target.getAttribute('data-query') || '';
         state.mobileInspectorOpen = false;
-        announce('Pivoted Log Stream to "' + state.logSearchQuery + '".');
+        announce('Membuka Catatan Aktivitas untuk "' + state.logSearchQuery + '".');
         navigateTo('logs');
       } else if (action === 'toggle-live-tail') {
         toggleLiveTail();
@@ -2023,7 +2147,7 @@
         state.logSearchQuery = target.getAttribute('data-term') || '';
         var lInput = document.getElementById('log-query-input');
         if (lInput) lInput.value = state.logSearchQuery;
-        announce('Filtered log stream by "' + state.logSearchQuery + '".');
+        announce('Menyaring catatan aktivitas untuk "' + state.logSearchQuery + '".');
         updateLogsDynamic();
       } else if (action === 'reset-log-filters') {
         state.logSearchQuery = '';
@@ -2032,7 +2156,7 @@
         state.logSeverity = 'all';
         var lInputReset = document.getElementById('log-query-input');
         if (lInputReset) lInputReset.value = '';
-        announce('Cleared all log stream filters.');
+        announce('Filter catatan aktivitas dihapus.');
         updateLogsDynamic();
       } else if (action === 'toggle-log-expand') {
         var lid = target.getAttribute('data-log-id');
@@ -2062,7 +2186,7 @@
             nextEnabled = r.enabled;
           }
         });
-        announce('Detection rule ' + rid + ' ' + (nextEnabled ? 'enabled' : 'disabled') + '.');
+        announce('Aturan deteksi ' + rid + ' ' + (nextEnabled ? 'diaktifkan' : 'dinonaktifkan') + '.');
         syncShellChrome();
         updateRulesDynamic();
       } else if (action === 'toggle-rule-yaml') {
@@ -2118,7 +2242,7 @@
         state.incidents.forEach(function (inc) {
           if (inc.id === incId) inc.status = el.value;
         });
-        announce('Incident ' + incId + ' status updated to ' + el.value + '.');
+        announce('Status kasus ' + incId + ' diubah ke ' + formatIncidentStatus(el.value) + '.');
         syncShellChrome();
         updateIncidentsDynamic();
       } else if (el.id === 'responder-station') {
@@ -2143,7 +2267,7 @@
         var incId = ev.target.getAttribute('data-inc-id');
         var trimmed = state.noteDraft.trim();
         if (!trimmed) {
-          state.noteError = 'Write an investigation note before submitting.';
+          state.noteError = 'Tulis catatan terlebih dahulu sebelum menyimpan.';
           updateIncidentsDynamic();
           return;
         }
@@ -2162,7 +2286,7 @@
           }
         });
         state.noteDraft = '';
-        announce('Added responder note to ' + incId + '.');
+        announce('Catatan ditambahkan ke kasus ' + incId + '.');
         updateIncidentsDynamic();
       }
     });
@@ -2177,9 +2301,9 @@
     if (footerMeta) {
       footerMeta.textContent =
         state.runtimeConfig.appName +
-        ' SOC Workspace · ENV: ' +
+        ' Monitor Keamanan · ENV: ' +
         state.runtimeConfig.environment +
-        ' · Retention: ' +
+        ' · Simpan: ' +
         state.runtimeConfig.retentionWindow;
     }
     updateDocumentTitle();
