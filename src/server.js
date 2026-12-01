@@ -23,6 +23,7 @@ const ALLOWED_STATIC_PATHS = new Set([
   '/index.html',
   '/css/styles.css',
   '/js/data.js',
+  '/js/attack_tree_rules.js',
   '/js/app.js'
 ]);
 
