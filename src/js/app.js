@@ -2337,6 +2337,17 @@
   }
 
   function bindEvents() {
+    var logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', function () {
+        if (typeof window.fetch !== 'function') return;
+        window
+          .fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+          .finally(function () {
+            window.location.href = '/login';
+          });
+      });
+    }
     window.addEventListener('hashchange', function () {
       state.route = parseRouteFromHash();
       setMobileMenu(false, false);
