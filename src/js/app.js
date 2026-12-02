@@ -53,18 +53,18 @@
     liveTimerId: null,
     syntheticCounter: 88211,
 
-    alerts: seed.alerts,
+    alerts: [],
     hourlyBuckets: seed.hourlyBuckets,
-    logs: seed.logs,
+    logs: [],
     rules: seed.rules,
-    incidents: seed.incidents,
+    incidents: [],
     attackTrees: (window.WARDEN_ATTACK_TREE_RULES && window.WARDEN_ATTACK_TREE_RULES.treeTemplates) || [],
 
     triageSearch: '',
     triageSeverity: 'all',
     triageDisposition: 'all',
     selectedHour: null,
-    selectedAlertId: 'ALT-9408',
+    selectedAlertId: null,
     mobileInspectorOpen: false,
 
     logSearchQuery: '',
@@ -582,7 +582,7 @@
       '<div class="page-stack">' +
       '<header class="page-head">' +
       '<div>' +
-      '<div class="title-row"><h1>Pusat Peringatan Keamanan</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
+      '<div class="title-row"><h1>Pusat Peringatan Keamanan</h1><span class="sample-marker">LIVE TELEMETRY</span></div>' +
       '<p class="page-lead">Lihat aktivitas mencurigakan dalam bahasa sederhana, cek dampaknya, dan ambil tindakan cepat jika diperlukan.</p>' +
       '</div>' +
       '</header>';
@@ -675,7 +675,7 @@
       '<span class="focal-number mono">' +
       getUrgentUnackedCount() +
       '</span>' +
-      '<span class="focal-unit">peringatan kritis &amp; tinggi menunggu dicek [SAMPLE TELEMETRY]</span>' +
+      '<span class="focal-unit">peringatan kritis &amp; tinggi menunggu dicek</span>' +
       '</div>' +
       '<button type="button" class="btn btn-primary btn-compact" data-action="focus-urgent">Tampilkan yang Belum Dicek</button>' +
       '</div>' +
@@ -789,7 +789,7 @@
       '<div class="panel-header">' +
       '<div>' +
       '<h2 id="spike-chart-heading" class="section-heading"><span class="panel-index">02</span>Apakah ada lonjakan peringatan dalam 12 jam terakhir?</h2>' +
-      '<p class="section-sub">Jumlah peringatan per jam (09:00 sampai 20:00 UTC) dibandingkan batas normal 24 peringatan/jam [SAMPLE TELEMETRY]. Klik batang grafik untuk menyaring daftar di bawah.</p>' +
+      '<p class="section-sub">Jumlah peringatan per jam (09:00 sampai 20:00 UTC) dibandingkan batas normal 24 peringatan/jam. Klik batang grafik untuk menyaring daftar di bawah.</p>' +
       '</div>' +
       '<div class="chart-header-meta">' +
       '<span class="sample-marker">' + escapeHtml(windowReadout) + '</span>' +
@@ -1011,7 +1011,7 @@
       '</dl>' +
       '<div class="payload-box">' +
       '<div class="payload-head">' +
-      '<span class="field-label">Data Log Mentah [SAMPLE TELEMETRY]</span>' +
+      '<span class="field-label">Data Log Mentah</span>' +
       '<button type="button" class="btn btn-compact" data-action="pivot-logs" data-query="' +
       escapeHtml(activeAlert.affectedHost) +
       '">Cek di Catatan Aktivitas</button>' +
@@ -1073,7 +1073,7 @@
       '<div class="page-stack">' +
       '<header class="page-head">' +
       '<div>' +
-      '<div class="title-row"><h1>Catatan Aktivitas Sistem</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
+      '<div class="title-row"><h1>Catatan Aktivitas Sistem</h1><span class="sample-marker">DOCKER LIVE LOGS</span></div>' +
       '<p class="page-lead">Pantau rekaman aktivitas login, perangkat, DNS, dan firewall, atau cari kejadian berdasarkan nama perangkat dan alamat IP.</p>' +
       '</div>' +
       '<div id="logs-header-actions" class="stream-controls"></div>' +
@@ -1203,11 +1203,22 @@
       state.logAction !== 'all' ||
       state.logSeverity !== 'all';
 
+    var containerPivots = (state.discoveredContainers || [])
+      .slice(0, 5)
+      .map(function (c) {
+        return (
+          '<button type="button" class="btn btn-compact mono" data-action="quick-log-search" data-term="' +
+          escapeHtml(c.name) +
+          '">' +
+          escapeHtml(c.name) +
+          '</button>'
+        );
+      })
+      .join('');
+
     pivotsZone.innerHTML =
-      '<span class="pivot-caption">Filter cepat:</span>' +
-      '<button type="button" class="btn btn-compact mono" data-action="quick-log-search" data-term="win-fin-ws14.internal">win-fin-ws14.internal</button>' +
-      '<button type="button" class="btn btn-compact mono" data-action="quick-log-search" data-term="203.0.113.88">203.0.113.88</button>' +
-      '<button type="button" class="btn btn-compact mono" data-action="quick-log-search" data-term="lsass.exe">lsass.exe</button>' +
+      '<span class="pivot-caption">Container terdeteksi:</span>' +
+      (containerPivots || '<span class="mono" style="font-size:12px;">Menunggu log masuk...</span>') +
       (hasFilters
         ? '<button type="button" class="btn btn-compact" data-action="reset-log-filters">Hapus Filter</button>'
         : '');
@@ -1332,7 +1343,7 @@
       '<div class="page-stack">' +
       '<header class="page-head">' +
       '<div>' +
-      '<div class="title-row"><h1>Aturan Deteksi Otomatis</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
+      '<div class="title-row"><h1>Aturan Deteksi Otomatis</h1><span class="sample-marker">RULE ENGINE</span></div>' +
       '<p class="page-lead">Atur kondisi apa saja yang memicu peringatan keamanan secara otomatis, nyalakan atau matikan aturan, atau buat aturan baru.</p>' +
       '</div>' +
       '<button type="button" id="open-rule-modal-btn" class="btn btn-primary" data-action="open-rule-modal">Buat Aturan Baru</button>' +
@@ -1508,7 +1519,7 @@
       '<div class="page-stack">' +
       '<header class="page-head">' +
       '<div>' +
-      '<div class="title-row"><h1>Penanganan Kasus Insiden</h1><span class="sample-marker">[SAMPLE TELEMETRY]</span></div>' +
+      '<div class="title-row"><h1>Penanganan Kasus Insiden</h1><span class="sample-marker">LIVE CASES</span></div>' +
       '<p class="page-lead">Pantau langkah penanganan masalah keamanan, ubah status kasus, dan catat perkembangan investigasi tim.</p>' +
       '</div>' +
       '<a href="#triage" class="btn">Kembali ke Peringatan</a>' +
@@ -2785,13 +2796,16 @@
           '<td class="mono">' + escapeHtml(c.image) + '</td>' +
           '<td><span class="sev-badge ' + badgeClass + '">' + escapeHtml(c.state) + '</span></td>' +
           '<td class="mono">' + escapeHtml(c.streaming || 'idle') + '</td>' +
+          '<td><button type="button" class="btn btn-compact" data-action="quick-log-search" data-term="' +
+          escapeHtml(c.name) +
+          '">Lihat Log</button></td>' +
           '</tr>'
         );
       })
       .join('');
     return (
       '<div class="table-wrap"><table class="data-table"><thead><tr>' +
-      '<th>ID</th><th>Nama Container</th><th>Image</th><th>Status</th><th>Log Stream</th>' +
+      '<th>ID</th><th>Nama Container</th><th>Image</th><th>Status</th><th>Log Stream</th><th>Aksi</th>' +
       '</tr></thead><tbody>' +
       rows +
       '</tbody></table></div>'
