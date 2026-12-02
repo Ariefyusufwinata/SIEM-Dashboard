@@ -288,4 +288,24 @@ describe('WARDEN Clean src/ Layout, .env Security & Anti-Slop Suite', () => {
     expect(feed.incidents.length).toBe(1);
     expect(feed.incidents[0].id).toBe('INC-900');
   });
+
+  it('parses attack_tree_rules.js and app.js cleanly and resolves general server Attack Tree', () => {
+    const rulesCode = readFileSync(join(SRC_DIR, 'js', 'attack_tree_rules.js'), 'utf8');
+    const appCode = readFileSync(join(SRC_DIR, 'js', 'app.js'), 'utf8');
+    const win = {};
+    new Function('window', rulesCode)(win);
+    expect(win.WARDEN_ATTACK_TREE_RULES).toBeTruthy();
+
+    // Ensure app.js parses without SyntaxError
+    expect(() => new Function('window', 'document', appCode)).not.toThrow();
+
+    const tree = win.WARDEN_ATTACK_TREE_RULES.analyze({
+      targetId: 'INC-311',
+      title: 'Gangguan Sertifikat TLS / ACME (dokploy-traefik)',
+      alerts: [{ id: 'LOG-1', ruleId: 'SYS-TLS', affectedHost: 'dokploy-traefik', severity: 'high' }],
+      rules: []
+    });
+    expect(tree.steps.length).toBeGreaterThan(0);
+    expect(tree.matchedCount).toBe(1);
+  });
 });

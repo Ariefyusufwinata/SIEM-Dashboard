@@ -488,7 +488,7 @@
           { label: 'Scraping Flood 429', ruleId: 'RUL-118' }
         ]
       }
-    }
+    },
     {
       id: 'GEN-SERVER',
       category: 'application',
