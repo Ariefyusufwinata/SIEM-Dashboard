@@ -2795,7 +2795,31 @@
         var foundInc = state.incidents.find(function (i) { return i.id === treeIncId; });
         if (foundInc) {
           var linkedAlerts = state.alerts.filter(function (a) {
-            return foundInc.linkedAlertIds.indexOf(a.id) !== -1;
+            return (
+              foundInc.linkedAlertIds.indexOf(a.id) !== -1 ||
+              (Array.isArray(foundInc.affectedAssets) && foundInc.affectedAssets.indexOf(a.affectedHost) !== -1)
+            );
+          });
+          // Also correlate live logs from affected containers so general server attack tree lights up real events
+          var seenLogRules = {};
+          state.logs.forEach(function (logItem) {
+            if (
+              Array.isArray(foundInc.affectedAssets) &&
+              foundInc.affectedAssets.length > 0 &&
+              foundInc.affectedAssets.indexOf(logItem.host) === -1
+            ) {
+              return;
+            }
+            var logAnalysis = analyzeLiveLog(logItem);
+            if (logAnalysis.ruleId && logAnalysis.ruleId !== 'INFO' && !seenLogRules[logAnalysis.ruleId]) {
+              seenLogRules[logAnalysis.ruleId] = true;
+              linkedAlerts.push({
+                id: logItem.id,
+                ruleId: logAnalysis.ruleId,
+                affectedHost: logItem.host,
+                severity: logItem.severity
+              });
+            }
           });
           openAttackTreeModal(
             {

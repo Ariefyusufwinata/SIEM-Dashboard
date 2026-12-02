@@ -281,6 +281,28 @@
       mitreTechniqueId: 'T1090.003',
       severity: 'high',
       thresholdText: '>= 1 koneksi VPN/Proxy terdeteksi saat login'
+    },
+    'SYS-TLS': {
+      ruleId: 'SYS-TLS',
+      stage: 'Gangguan Layanan',
+      relation: 'OR',
+      plainTitle: 'Gangguan sertifikat TLS / ACME pada reverse proxy',
+      plainDetail: 'Traefik atau reverse proxy gagal memvalidasi/memperbarui sertifikat SSL/TLS sehingga berisiko downgrade atau downtime HTTPS.',
+      mitreTactic: 'Impact',
+      mitreTechniqueId: 'T1498',
+      severity: 'high',
+      thresholdText: '>= 1 kegagalan ACME/TLS pada proxy'
+    },
+    'SYS-ERR': {
+      ruleId: 'SYS-ERR',
+      stage: 'Gangguan Layanan',
+      relation: 'OR',
+      plainTitle: 'Error aplikasi atau kegagalan layanan container',
+      plainDetail: 'Container mencatat error 5xx, exception, atau kegagalan koneksi layanan yang berpotensi mengganggu ketersediaan sistem.',
+      mitreTactic: 'Impact',
+      mitreTechniqueId: 'T1499',
+      severity: 'high',
+      thresholdText: '>= 1 error kritis/tinggi pada log container'
     }
   };
 
@@ -467,6 +489,52 @@
         ]
       }
     }
+    {
+      id: 'GEN-SERVER',
+      category: 'application',
+      title: 'Alur Serangan & Gangguan Umum Infrastruktur Container Server',
+      goal: 'Memetakan tahapan serangan umum pada server container (Scan -> Brute Force/VPN -> Eksploitasi Web -> Gangguan Layanan/TLS -> Dampak).',
+      ruleChain: ['RUL-121', 'RUL-109', 'RUL-125', 'RUL-110', 'RUL-111', 'SYS-TLS', 'SYS-ERR', 'RUL-118', 'RUL-124'],
+      hierarchy: {
+        label: 'Kompromi / Gangguan Server',
+        gate: 'OR',
+        children: [
+          {
+            label: '1. Pengintaian & Akses Awal',
+            gate: 'OR',
+            children: [
+              { label: 'Scan Endpoint 404', ruleId: 'RUL-121' },
+              { label: 'Brute Force Login', ruleId: 'RUL-109' },
+              { label: 'Login via VPN / Proxy', ruleId: 'RUL-125' }
+            ]
+          },
+          {
+            label: '2. Eksploitasi Aplikasi',
+            gate: 'OR',
+            children: [
+              { label: 'SQL / Cmd Injection', ruleId: 'RUL-110' },
+              { label: 'Path Traversal', ruleId: 'RUL-111' }
+            ]
+          },
+          {
+            label: '3. Gangguan Layanan & TLS',
+            gate: 'OR',
+            children: [
+              { label: 'Error TLS / ACME Proxy', ruleId: 'SYS-TLS' },
+              { label: 'Error Layanan Container', ruleId: 'SYS-ERR' },
+              { label: 'Scraping Flood 429', ruleId: 'RUL-118' }
+            ]
+          },
+          {
+            label: '4. Eskalasi Container',
+            gate: 'AND',
+            children: [
+              { label: 'Akses Pod / Container Penuh', ruleId: 'RUL-124' }
+            ]
+          }
+        ]
+      }
+    }
   ];
 
   var SEVERITY_RANK = {
@@ -524,7 +592,7 @@
         }
       }
     }
-    return null;
+    return TREE_TEMPLATES.find(function (t) { return t.id === 'GEN-SERVER'; }) || null;
   }
 
   /**
