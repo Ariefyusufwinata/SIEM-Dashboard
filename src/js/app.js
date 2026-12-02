@@ -596,44 +596,8 @@
       headHtml +
       '<div id="triage-posture-zone"></div>' +
       '<div id="triage-chart-zone"></div>' +
-      '<section class="panel filter-bar" aria-label="Filter peringatan keamanan">' +
-      '<div class="filter-grid">' +
-      '<div class="field-group filter-search">' +
-      '<label class="field-label" for="triage-search">Cari perangkat, IP, atau jenis peringatan</label>' +
-      '<input id="triage-search" type="search" class="field-input" placeholder="Contoh: win-fin-ws14, 203.0.113.88, kata sandi" value="' +
-      escapeHtml(state.triageSearch) +
-      '">' +
-      '</div>' +
-      '<div class="field-group">' +
-      '<label class="field-label" for="triage-severity">Tingkat Bahaya</label>' +
-      '<select id="triage-severity" class="field-select">' +
-      '<option value="all">Semua tingkat</option>' +
-      '<option value="critical">Kritis</option>' +
-      '<option value="high">Tinggi</option>' +
-      '<option value="medium">Sedang</option>' +
-      '<option value="low">Rendah</option>' +
-      '</select>' +
-      '</div>' +
-      '<div class="field-group">' +
-      '<label class="field-label" for="triage-disposition">Status Penanganan</label>' +
-      '<select id="triage-disposition" class="field-select">' +
-      '<option value="all">Semua status</option>' +
-      '<option value="unacknowledged">Belum Dicek</option>' +
-      '<option value="investigating">Sedang Dicek</option>' +
-      '<option value="escalated">Jadi Kasus</option>' +
-      '<option value="suppressed">Diabaikan (Aman)</option>' +
-      '</select>' +
-      '</div>' +
-      '<div id="triage-clear-zone"></div>' +
-      '</div>' +
-      '</section>' +
       '<div id="triage-workbench-zone"></div>' +
       '</div>';
-
-    var sevEl = document.getElementById('triage-severity');
-    var dispEl = document.getElementById('triage-disposition');
-    if (sevEl) sevEl.value = state.triageSeverity;
-    if (dispEl) dispEl.value = state.triageDisposition;
 
     updateTriageDynamic();
   }
@@ -643,7 +607,7 @@
     var chartZone = document.getElementById('triage-chart-zone');
     var clearZone = document.getElementById('triage-clear-zone');
     var wbZone = document.getElementById('triage-workbench-zone');
-    if (!postureZone || !chartZone || !clearZone || !wbZone) {
+    if (!postureZone || !chartZone || !wbZone) {
       return;
     }
 
@@ -858,20 +822,17 @@
       state.triageDisposition !== 'all' ||
       state.selectedHour !== null;
 
-    clearZone.innerHTML = hasFilters
-      ? '<button type="button" class="btn btn-compact" data-action="reset-triage-filters">Hapus Filter' +
-      (state.selectedHour ? ' <span class="mono">(' + escapeHtml(state.selectedHour) + ')</span>' : '') +
-      '</button>'
-      : '';
+    if (clearZone) {
+      clearZone.innerHTML = hasFilters
+        ? '<button type="button" class="btn btn-compact" data-action="reset-triage-filters">Hapus Filter' +
+        (state.selectedHour ? ' <span class="mono">(' + escapeHtml(state.selectedHour) + ')</span>' : '') +
+        '</button>'
+        : '';
+    }
 
     var filtered = getFilteredAlerts();
     if (filtered.length === 0) {
-      wbZone.innerHTML =
-        '<section class="state-panel">' +
-        '<h2 class="state-title">Tidak ada peringatan yang cocok dengan filter</h2>' +
-        '<p class="state-desc">Coba hapus atau ubah kata kunci, tingkat bahaya, atau jam yang dipilih untuk melihat semua peringatan kembali.</p>' +
-        '<button type="button" class="btn btn-primary" data-action="reset-triage-filters">Tampilkan Semua Peringatan</button>' +
-        '</section>';
+      wbZone.innerHTML = '';
       return;
     }
 
