@@ -1138,11 +1138,11 @@
       '<div id="logs-pivots-zone" class="quick-pivots"></div>' +
       '</section>' +
       '<div id="logs-results-zone"></div>' +
-      '<section class="panel" aria-label="Container Discovery">' +
-      '<div class="panel-head">' +
-      '<h2>Penemuan Container Server (Docker Discovery)</h2>' +
-      '<span class="mono" id="docker-discovery-status">' +
-      (state.dockerCollectorActive ? 'SOCKET AKTIF (' + (state.discoveredContainers || []).length + ' container)' : 'MODE LOKAL (Socket Docker tidak terpasang)') +
+      '<section class="panel discovery-panel" aria-label="Container Discovery">' +
+      '<div class="discovery-head">' +
+      '<h2 class="section-heading">Penemuan Container Server (Docker Discovery)</h2>' +
+      '<span class="sample-marker mono" id="docker-discovery-status">' +
+      (state.dockerCollectorActive ? 'SOCKET AKTIF (' + (state.discoveredContainers || []).length + ' container)' : 'MODE LOKAL') +
       '</span>' +
       '</div>' +
       '<div id="docker-discovery-body">' +
@@ -2988,15 +2988,17 @@
     }
     var rows = list
       .map(function (c) {
-        var badgeClass = c.state === 'running' ? 'sev-low' : 'sev-medium';
+        var shortImage = String(c.image || 'unknown').split('@sha256:')[0];
+        var isRunning = String(c.state || '').toLowerCase() === 'running';
+        var isStreaming = c.streaming === 'active';
         return (
           '<tr>' +
-          '<td class="mono">' + escapeHtml(c.id) + '</td>' +
-          '<td><strong>' + escapeHtml(c.name) + '</strong></td>' +
-          '<td class="mono">' + escapeHtml(c.image) + '</td>' +
-          '<td><span class="sev-badge ' + badgeClass + '">' + escapeHtml(c.state) + '</span></td>' +
-          '<td class="mono">' + escapeHtml(c.streaming || 'idle') + '</td>' +
-          '<td><button type="button" class="btn btn-compact" data-action="quick-log-search" data-term="' +
+          '<td class="mono discovery-id">' + escapeHtml(c.id) + '</td>' +
+          '<td class="discovery-name" title="' + escapeHtml(c.name) + '"><strong>' + escapeHtml(c.name) + '</strong></td>' +
+          '<td class="mono discovery-image" title="' + escapeHtml(c.image) + '">' + escapeHtml(shortImage) + '</td>' +
+          '<td class="discovery-nowrap"><span class="discovery-pill ' + (isRunning ? 'is-ok' : 'is-warn') + '">' + escapeHtml(c.state) + '</span></td>' +
+          '<td class="discovery-nowrap"><span class="discovery-pill ' + (isStreaming ? 'is-stream' : 'is-muted') + '">' + escapeHtml(c.streaming || 'idle') + '</span></td>' +
+          '<td class="discovery-nowrap"><button type="button" class="btn btn-compact" data-action="quick-log-search" data-term="' +
           escapeHtml(c.name) +
           '">Lihat Log</button></td>' +
           '</tr>'
@@ -3004,8 +3006,8 @@
       })
       .join('');
     return (
-      '<div class="table-wrap"><table class="data-table"><thead><tr>' +
-      '<th>ID</th><th>Nama Container</th><th>Image</th><th>Status</th><th>Log Stream</th><th>Aksi</th>' +
+      '<div class="table-wrap"><table class="data-table discovery-table"><thead><tr>' +
+      '<th>ID</th><th>Nama Container</th><th>Image</th><th>Status</th><th>Stream</th><th>Aksi</th>' +
       '</tr></thead><tbody>' +
       rows +
       '</tbody></table></div>'
