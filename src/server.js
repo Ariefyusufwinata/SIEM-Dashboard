@@ -54,6 +54,7 @@ function isSensitivePath(pathname) {
     pathname.startsWith('/tests') ||
     pathname === '/auth.js' ||
     pathname === '/correlation_engine.js' ||
+    pathname === '/db.js' ||
     pathname === '/docker_collector.js' ||
     pathname === '/server.js' ||
     pathname === '/telemetry_store.js' ||
@@ -216,13 +217,15 @@ export function createFetchHandler(
 
     if (pathname === '/api/telemetry/feed' && req.method === 'GET') {
       const feed = telemetryStore.getFeed();
+      const liveContainers =
+        collector && typeof collector.getDiscoveredContainers === 'function'
+          ? collector.getDiscoveredContainers()
+          : [];
       return new Response(
         JSON.stringify({
           ...feed,
           dockerCollectorActive: Boolean(collector && collector.active),
-          containers: collector && typeof collector.getDiscoveredContainers === 'function'
-            ? collector.getDiscoveredContainers()
-            : []
+          containers: liveContainers.length > 0 ? liveContainers : feed.containers || []
         }),
         {
           status: 200,
@@ -235,12 +238,15 @@ export function createFetchHandler(
     }
 
     if (pathname === '/api/containers' && req.method === 'GET') {
+      const liveContainers =
+        collector && typeof collector.getDiscoveredContainers === 'function'
+          ? collector.getDiscoveredContainers()
+          : [];
+      const storedContainers = telemetryStore.getDiscoveredContainers ? telemetryStore.getDiscoveredContainers() : [];
       return new Response(
         JSON.stringify({
           active: Boolean(collector && collector.active),
-          containers: collector && typeof collector.getDiscoveredContainers === 'function'
-            ? collector.getDiscoveredContainers()
-            : []
+          containers: liveContainers.length > 0 ? liveContainers : storedContainers
         }),
         {
           status: 200,
@@ -250,6 +256,45 @@ export function createFetchHandler(
           })
         }
       );
+    }
+
+    if (pathname.startsWith('/api/alerts/') && req.method === 'PATCH') {
+      const alertId = decodeURIComponent(pathname.slice('/api/alerts/'.length));
+      try {
+        const patch = await req.json();
+        const updated = telemetryStore.updateAlert(alertId, patch);
+        if (!updated) {
+          return new Response(JSON.stringify({ error: 'Alert not found' }), {
+            status: 404,
+            headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+          });
+        }
+        return new Response(JSON.stringify({ ok: true, alert: updated }), {
+          status: 200,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      } catch {
+        return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
+          status: 400,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      }
+    }
+
+    if (pathname === '/api/incidents' && req.method === 'POST') {
+      try {
+        const inc = await req.json();
+        const saved = telemetryStore.saveIncident(inc);
+        return new Response(JSON.stringify({ ok: true, incident: saved }), {
+          status: 201,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      } catch {
+        return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
+          status: 400,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      }
     }
 
     if (pathname === '/api/telemetry/clear' && req.method === 'POST') {

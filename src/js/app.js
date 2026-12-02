@@ -2415,9 +2415,34 @@
 
     state.incidents = [created].concat(state.incidents);
     state.selectedIncidentId = newIncId;
+    persistIncident(created);
     announce('Kasus insiden ' + newIncId + ' dibuat dari log ' + entry.id + '.');
     syncShellChrome();
     navigateTo('incidents');
+  }
+
+  function persistIncident(inc) {
+    if (typeof window.fetch !== 'function' || window.location.protocol === 'file:' || !inc) return;
+    window
+      .fetch('/api/incidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(inc)
+      })
+      .catch(function () {});
+  }
+
+  function persistAlertPatch(alertId, patch) {
+    if (typeof window.fetch !== 'function' || window.location.protocol === 'file:' || !alertId) return;
+    window
+      .fetch('/api/alerts/' + encodeURIComponent(alertId), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(patch)
+      })
+      .catch(function () {});
   }
 
   function promoteAlertToIncident(alertId) {
@@ -2471,6 +2496,9 @@
 
     state.incidents = [created].concat(state.incidents);
     alert.disposition = 'escalated';
+    alert.linkedIncidentId = newIncId;
+    persistIncident(created);
+    persistAlertPatch(alert.id, { disposition: 'escalated', linkedIncidentId: newIncId });
     alert.linkedIncidentId = newIncId;
     announce('Peringatan ' + alert.id + ' dijadikan kasus insiden ' + newIncId + '.');
     renderCurrentView(false);
@@ -2974,7 +3002,16 @@
 
     var incomingAlerts = Array.isArray(feed.alerts) ? feed.alerts : [];
     var incomingLogs = Array.isArray(feed.logs) ? feed.logs : [];
+    var incomingIncidents = Array.isArray(feed.incidents) ? feed.incidents : [];
     var changed = false;
+
+    incomingIncidents.forEach(function (inc) {
+      var exists = state.incidents.some(function (i) { return i.id === inc.id; });
+      if (!exists) {
+        state.incidents.unshift(inc);
+        changed = true;
+      }
+    });
 
     incomingAlerts.forEach(function (item) {
       var idx = state.alerts.findIndex(function (a) { return a.id === item.id; });

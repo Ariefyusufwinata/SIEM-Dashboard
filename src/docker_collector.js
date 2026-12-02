@@ -150,6 +150,9 @@ export function startDockerLogCollector(telemetryStore, options = {}) {
         });
       }
       discoveredContainers = nextList;
+      if (typeof telemetryStore.upsertDiscoveredContainers === 'function') {
+        telemetryStore.upsertDiscoveredContainers(nextList);
+      }
     } catch {
       // Ignore transient socket errors
     }

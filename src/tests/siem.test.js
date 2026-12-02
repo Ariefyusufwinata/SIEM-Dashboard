@@ -4,6 +4,7 @@ import { join } from 'path';
 import { encryptDashboardUsers } from '../auth.js';
 import { buildPublicRuntimeConfig, loadAppEnv, resolveServerConfig } from '../config/env.js';
 import { createFetchHandler } from '../server.js';
+import { createTelemetryStore } from '../telemetry_store.js';
 
 const SRC_DIR = join(import.meta.dir, '..');
 const REPO_ROOT = join(SRC_DIR, '..');
@@ -257,5 +258,34 @@ describe('WARDEN Clean src/ Layout, .env Security & Anti-Slop Suite', () => {
     const ruleIds = body.alerts.map((a) => a.ruleId);
     expect(ruleIds).toContain('RUL-109');
     expect(ruleIds).toContain('RUL-125');
+  });
+
+  it('persists logs, alerts, incidents, and discovered containers in bun:sqlite', async () => {
+    const store = createTelemetryStore(':memory:');
+    store.upsertDiscoveredContainers([
+      { id: 'abc123456789', name: 'dokploy-traefik', image: 'traefik:v3', state: 'running', status: 'Up', streaming: 'active' }
+    ]);
+    store.saveIncident({
+      id: 'INC-900',
+      title: 'Brute force incident',
+      severity: 'high',
+      status: 'open',
+      ownerStation: '[SOC-T1]',
+      openedUtc: '2026-12-02T16:00:00Z',
+      affectedAssets: ['auth-portal'],
+      linkedAlertIds: [],
+      summary: 'Test SQLite incident',
+      playbook: [],
+      notes: []
+    });
+
+    const handler = createFetchHandler({ ENABLE_SECURITY_HEADERS: 'true' }, store);
+    const feedRes = await handler(new Request('http://127.0.0.1:4200/api/telemetry/feed'));
+    expect(feedRes.status).toBe(200);
+    const feed = await feedRes.json();
+    expect(feed.containers.length).toBe(1);
+    expect(feed.containers[0].name).toBe('dokploy-traefik');
+    expect(feed.incidents.length).toBe(1);
+    expect(feed.incidents[0].id).toBe('INC-900');
   });
 });

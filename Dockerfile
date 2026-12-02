@@ -14,6 +14,7 @@ COPY --chown=bun:bun src/index.html ./src/index.html
 COPY --chown=bun:bun src/login.html ./src/login.html
 COPY --chown=bun:bun src/auth.js ./src/auth.js
 COPY --chown=bun:bun src/correlation_engine.js ./src/correlation_engine.js
+COPY --chown=bun:bun src/db.js ./src/db.js
 COPY --chown=bun:bun src/docker_collector.js ./src/docker_collector.js
 COPY --chown=bun:bun src/telemetry_store.js ./src/telemetry_store.js
 COPY --chown=bun:bun src/server.js ./src/server.js
