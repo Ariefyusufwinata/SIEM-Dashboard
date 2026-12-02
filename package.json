@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "bun run src/server.js",
-    "test": "bun test src/tests"
+    "test": "bun test src/tests",
+    "encrypt-creds": "bun run src/auth.js"
   }
 }

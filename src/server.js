@@ -1,11 +1,20 @@
 import { join, normalize } from 'path';
 import {
+  SESSION_COOKIE_NAME,
+  createSessionToken,
+  decryptDashboardUsers,
+  parseCookieValue,
+  verifyPassword,
+  verifySessionToken
+} from './auth.js';
+import {
   buildPublicRuntimeConfig,
   buildSecurityHeaders,
   isAuthorized,
   loadAppEnv,
   resolveServerConfig
 } from './config/env.js';
+import { createTelemetryStore } from './telemetry_store.js';
 
 const SRC_ROOT = import.meta.dir;
 
@@ -21,10 +30,12 @@ const MIME_TYPES = {
 // Strict public static allowlist: config/, tests/, and server.js are never exposed
 const ALLOWED_STATIC_PATHS = new Set([
   '/index.html',
+  '/login.html',
   '/css/styles.css',
   '/js/data.js',
   '/js/attack_tree_rules.js',
-  '/js/app.js'
+  '/js/app.js',
+  '/js/login.js'
 ]);
 
 function getMime(filePath) {
@@ -37,17 +48,36 @@ function isSensitivePath(pathname) {
   return (
     pathname.startsWith('/.') ||
     pathname.startsWith('/config') ||
+    pathname.startsWith('/data') ||
     pathname.startsWith('/docs') ||
     pathname.startsWith('/tests') ||
+    pathname === '/auth.js' ||
+    pathname === '/correlation_engine.js' ||
     pathname === '/server.js' ||
+    pathname === '/telemetry_store.js' ||
     pathname.includes('..')
   );
 }
 
-export function createFetchHandler(env = loadAppEnv()) {
+function isIngestAuthorized(req, env) {
+  const ingestKey = String(env.SIEM_INGEST_API_KEY || '').trim();
+  if (!ingestKey) {
+    return true;
+  }
+  const apiKeyHeader = req.headers.get('x-api-key') || '';
+  const authHeader = req.headers.get('authorization') || '';
+  return apiKeyHeader === ingestKey || authHeader === `Bearer ${ingestKey}`;
+}
+
+export function createFetchHandler(env = loadAppEnv(), telemetryStore = createTelemetryStore()) {
+  const dashboardAuthKey = String(env.DASHBOARD_AUTH_KEY || '').trim();
+  const dashboardUsers = decryptDashboardUsers(env.DASHBOARD_USERS_ENCRYPTED, dashboardAuthKey);
+  const loginGateEnabled = dashboardUsers.size > 0;
+
   return async function fetchHandler(req) {
     const url = new URL(req.url);
-    const pathname = url.pathname === '/' ? '/index.html' : url.pathname;
+    const rawPathname = url.pathname === '/' ? '/index.html' : url.pathname;
+    const pathname = rawPathname === '/login' ? '/login.html' : rawPathname;
 
     if (pathname === '/health') {
       return new Response(JSON.stringify({ status: 'ok' }), {
@@ -59,10 +89,142 @@ export function createFetchHandler(env = loadAppEnv()) {
       });
     }
 
+    if (pathname === '/api/telemetry/ingest') {
+      if (req.method === 'OPTIONS') {
+        return new Response(null, {
+          status: 204,
+          headers: buildSecurityHeaders(env, {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, Authorization'
+          })
+        });
+      }
+      if (req.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method Not Allowed' }), {
+          status: 405,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      }
+      if (!isIngestAuthorized(req, env)) {
+        return new Response(JSON.stringify({ error: 'Unauthorized ingest key' }), {
+          status: 401,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      }
+      try {
+        const body = await req.json();
+        const result = telemetryStore.ingest(body);
+        return new Response(JSON.stringify({ ok: true, ...result }), {
+          status: 201,
+          headers: buildSecurityHeaders(env, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store'
+          })
+        });
+      } catch {
+        return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+          status: 400,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      }
+    }
+
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      if (!loginGateEnabled) {
+        return new Response(JSON.stringify({ ok: false, error: 'Login gate tidak aktif.' }), {
+          status: 400,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      }
+      try {
+        const body = await req.json();
+        const username = String(body.username || '').trim().toLowerCase();
+        const password = String(body.password || '');
+        const userRecord = dashboardUsers.get(username);
+        if (!userRecord || !verifyPassword(password, userRecord.password)) {
+          return new Response(JSON.stringify({ ok: false, error: 'Username atau kata sandi salah.' }), {
+            status: 401,
+            headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+          });
+        }
+        const token = createSessionToken(username, userRecord.role, dashboardAuthKey);
+        const cookieFlags = `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=28800`;
+        return new Response(JSON.stringify({ ok: true, user: { username, role: userRecord.role } }), {
+          status: 200,
+          headers: buildSecurityHeaders(env, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Set-Cookie': cookieFlags,
+            'Cache-Control': 'no-store'
+          })
+        });
+      } catch {
+        return new Response(JSON.stringify({ ok: false, error: 'Payload JSON tidak valid.' }), {
+          status: 400,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'application/json; charset=utf-8' })
+        });
+      }
+    }
+
+    if (pathname === '/api/auth/logout' && req.method === 'POST') {
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: buildSecurityHeaders(env, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Set-Cookie': `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
+          'Cache-Control': 'no-store'
+        })
+      });
+    }
+
+    const isPublicLoginAsset =
+      pathname === '/login.html' ||
+      pathname === '/css/styles.css' ||
+      pathname === '/js/login.js' ||
+      pathname === '/favicon.ico';
+
+    if (loginGateEnabled && !isPublicLoginAsset) {
+      const sessionCookie = parseCookieValue(req.headers.get('cookie'), SESSION_COOKIE_NAME);
+      const session = verifySessionToken(sessionCookie, dashboardAuthKey);
+      const hasBearer = Boolean((env.CONSOLE_ACCESS_TOKEN || '').trim()) && isAuthorized(req, env);
+      if (!session && !hasBearer) {
+        if (pathname === '/index.html') {
+          return new Response(null, {
+            status: 302,
+            headers: buildSecurityHeaders(env, { Location: '/login' })
+          });
+        }
+        return new Response('Unauthorized', {
+          status: 401,
+          headers: buildSecurityHeaders(env, { 'Content-Type': 'text/plain; charset=utf-8' })
+        });
+      }
+    }
+
     if (!isAuthorized(req, env)) {
       return new Response('Unauthorized', {
         status: 401,
         headers: buildSecurityHeaders(env, { 'WWW-Authenticate': 'Bearer realm="WARDEN-SIEM"' })
+      });
+    }
+
+    if (pathname === '/api/telemetry/feed' && req.method === 'GET') {
+      return new Response(JSON.stringify(telemetryStore.getFeed()), {
+        status: 200,
+        headers: buildSecurityHeaders(env, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store'
+        })
+      });
+    }
+
+    if (pathname === '/api/telemetry/clear' && req.method === 'POST') {
+      return new Response(JSON.stringify(telemetryStore.clear()), {
+        status: 200,
+        headers: buildSecurityHeaders(env, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store'
+        })
       });
     }
 

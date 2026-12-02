@@ -420,6 +420,36 @@
         falsePositiveNote: 'Temporarily paused tuning for CI artifact mirror sync jobs.',
         sigmaYaml:
           "title: Large Unscheduled Cloud Storage Upload\nlogsource:\n  category: proxy\ndetection:\n  selection:\n    bytes_out|gt: 262144000\n  condition: selection"
+      },
+      {
+        id: 'RUL-109',
+        name: 'Portal Login Brute Force & Forced Auth Burst',
+        severity: 'high',
+        mitreTactic: 'Credential Access',
+        mitreTechniqueId: 'T1110.001',
+        logSource: 'siem-use-case / auth-portal',
+        enabled: true,
+        thresholdCount: 5,
+        windowMinutes: 2,
+        hits24h: 0,
+        falsePositiveNote: 'Corporate SSO password reset testing from QA subnet.',
+        sigmaYaml:
+          "title: Portal Login Brute Force\nlogsource:\n  product: webapp\n  service: auth\ndetection:\n  selection:\n    action: 'AUTH_FAIL'\n    status: 401\n  condition: selection | count() by src_ip >= 5"
+      },
+      {
+        id: 'RUL-125',
+        name: 'VPN / Anonymous Proxy Login Attempt',
+        severity: 'high',
+        mitreTactic: 'Command and Control',
+        mitreTechniqueId: 'T1090.003',
+        logSource: 'siem-use-case / vpn-intel',
+        enabled: true,
+        thresholdCount: 1,
+        windowMinutes: 5,
+        hits24h: 0,
+        falsePositiveNote: 'Approved corporate WireGuard gateway IPs should be allowlisted.',
+        sigmaYaml:
+          "title: VPN / Anonymous Proxy Login Attempt\nlogsource:\n  product: webapp\n  service: auth\ndetection:\n  selection:\n    vpn_detected: true\n  condition: selection"
       }
     ],
 

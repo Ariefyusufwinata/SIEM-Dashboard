@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>[WARDEN] SIEM Console - Login</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="login-body">
+  <main class="login-shell" aria-labelledby="siem-login-title">
+    <section class="login-card">
+      <div class="login-brand">
+        <span class="login-badge">[WARDEN]</span>
+        <span class="login-sub">SIEM CONSOLE ACCESS</span>
+      </div>
+      <h1 id="siem-login-title" class="login-title">Masuk ke SIEM Dashboard</h1>
+      <p class="login-desc">Akses dibatasi. Masukkan kredensial operator untuk membuka konsol pemantauan.</p>
+
+      <div id="login-error" class="login-error hidden" role="alert"></div>
+
+      <form id="siem-login-form" class="login-form" novalidate>
+        <div class="login-field">
+          <label for="login-username">Username / Email</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" placeholder="admin@warden.local" required />
+        </div>
+        <div class="login-field">
+          <label for="login-password">Kata Sandi</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required />
+        </div>
+        <button id="login-submit" type="submit" class="login-btn">Masuk Dashboard</button>
+      </form>
+    </section>
+  </main>
+  <script src="/js/login.js" defer></script>
+</body>
+</html>

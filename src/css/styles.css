@@ -2460,3 +2460,117 @@ html[data-theme='dark'] #attack-tree-modal-backdrop {
   font-weight: 600;
   font-family: 'Plus Jakarta Sans', sans-serif;
 }
+
+.login-body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-canvas, #f4f4f2);
+  color: var(--text-primary, #16181d);
+  padding: 20px;
+}
+
+.login-shell {
+  width: 100%;
+  max-width: 410px;
+}
+
+.login-card {
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-subtle, #d8d8d2);
+  border-radius: 8px;
+  padding: 28px;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.login-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  background: #111827;
+  color: #ffffff;
+  border-radius: 4px;
+}
+
+.login-sub {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--text-secondary, #5a606c);
+}
+
+.login-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.login-desc {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--text-secondary, #5a606c);
+}
+
+.login-error {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.login-error.hidden {
+  display: none;
+}
+
+.login-field {
+  margin-bottom: 14px;
+}
+
+.login-field label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.login-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle, #d8d8d2);
+  border-radius: 6px;
+  font-size: 14px;
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #16181d);
+  box-sizing: border-box;
+}
+
+.login-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 6px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-btn:hover:not(:disabled) {
+  background: #1f2937;
+}
+
+.login-btn:disabled {
+  background: #4b5563;
+  cursor: not-allowed;
+}

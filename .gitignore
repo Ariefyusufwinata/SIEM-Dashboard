@@ -7,3 +7,4 @@ src/config/.env.*
 !src/config/.env.example
 .DS_Store
 Thumbs.db
+src/data/

@@ -270,6 +270,17 @@
       mitreTechniqueId: 'T1611',
       severity: 'high',
       thresholdText: '>= 1 kejadian di namespace produksi'
+    },
+    'RUL-125': {
+      ruleId: 'RUL-125',
+      stage: 'Akses Awal',
+      relation: 'OR',
+      plainTitle: 'Percobaan login melalui VPN, Proxy Anonim, atau Exit Node',
+      plainDetail: 'Pengguna mencoba masuk ke portal login menggunakan IP exit node VPN, proxy berlapis, atau jaringan anonim.',
+      mitreTactic: 'Command and Control',
+      mitreTechniqueId: 'T1090.003',
+      severity: 'high',
+      thresholdText: '>= 1 koneksi VPN/Proxy terdeteksi saat login'
     }
   };
 
@@ -378,7 +389,7 @@
       category: 'application',
       title: 'Log Aplikasi: Pengambilalihan Akun (Account Takeover)',
       goal: 'Mengambil alih akun pengguna atau admin aplikasi web untuk menyalahgunakan fitur sistem.',
-      ruleChain: ['RUL-109', 'RUL-120', 'RUL-117'],
+      ruleChain: ['RUL-109', 'RUL-120', 'RUL-117', 'RUL-125'],
       hierarchy: {
         label: 'Ambil Alih Akun',
         gate: 'AND',
@@ -391,7 +402,14 @@
               { label: 'Reset Password Massal', ruleId: 'RUL-120' }
             ]
           },
-          { label: 'Login Lokasi Berbeda', ruleId: 'RUL-117' }
+          {
+            label: 'Anomali Jaringan',
+            gate: 'OR',
+            children: [
+              { label: 'Login Lokasi Berbeda', ruleId: 'RUL-117' },
+              { label: 'Login via VPN / Proxy', ruleId: 'RUL-125' }
+            ]
+          }
         ]
       }
     },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { encryptDashboardUsers } from '../auth.js';
 import { buildPublicRuntimeConfig, loadAppEnv, resolveServerConfig } from '../config/env.js';
 import { createFetchHandler } from '../server.js';
 
@@ -109,7 +110,7 @@ describe('WARDEN Clean src/ Layout, .env Security & Anti-Slop Suite', () => {
     expect(data.alerts.length).toBe(8);
     expect(data.hourlyBuckets.length).toBe(12);
     expect(data.logs.length).toBe(7);
-    expect(data.rules.length).toBe(7);
+    expect(data.rules.length).toBe(9);
     expect(data.incidents.length).toBe(2);
 
     for (const alert of data.alerts) {
@@ -174,5 +175,87 @@ describe('WARDEN Clean src/ Layout, .env Security & Anti-Slop Suite', () => {
       expect(content.includes('\u2014')).toBe(false);
       expect(content.includes(' -- ')).toBe(false);
     }
+  });
+
+  it('protects SIEM-Dashboard with encrypted env login gate while keeping /health and /api/telemetry/ingest accessible', async () => {
+    const key = 'test-dashboard-auth-key';
+    const encrypted = encryptDashboardUsers(
+      [{ username: 'admin@warden.local', password: 'WardenSIEM#2026!', role: 'SOC Admin' }],
+      key
+    );
+    const handler = createFetchHandler({
+      DASHBOARD_AUTH_KEY: key,
+      DASHBOARD_USERS_ENCRYPTED: encrypted,
+      ENABLE_SECURITY_HEADERS: 'true'
+    });
+
+    const unauthIndex = await handler(new Request('http://127.0.0.1:4200/'));
+    expect(unauthIndex.status).toBe(302);
+    expect(unauthIndex.headers.get('Location')).toBe('/login');
+
+    const loginPage = await handler(new Request('http://127.0.0.1:4200/login'));
+    expect(loginPage.status).toBe(200);
+
+    const healthRes = await handler(new Request('http://127.0.0.1:4200/health'));
+    expect(healthRes.status).toBe(200);
+
+    const badLogin = await handler(
+      new Request('http://127.0.0.1:4200/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'admin@warden.local', password: 'wrong' })
+      })
+    );
+    expect(badLogin.status).toBe(401);
+
+    const goodLogin = await handler(
+      new Request('http://127.0.0.1:4200/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'admin@warden.local', password: 'WardenSIEM#2026!' })
+      })
+    );
+    expect(goodLogin.status).toBe(200);
+    const setCookie = goodLogin.headers.get('Set-Cookie') || '';
+    expect(setCookie).toContain('warden_session=');
+
+    const cookiePair = setCookie.split(';')[0];
+    const authIndex = await handler(
+      new Request('http://127.0.0.1:4200/', {
+        headers: { Cookie: cookiePair }
+      })
+    );
+    expect(authIndex.status).toBe(200);
+  });
+
+  it('correlates pure raw logs into RUL-109 and RUL-125 alerts inside SIEM-Dashboard', async () => {
+    const handler = createFetchHandler({ ENABLE_SECURITY_HEADERS: 'true' });
+
+    const ingestRes = await handler(
+      new Request('http://127.0.0.1:4200/api/telemetry/ingest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          log: {
+            facility: 'auth',
+            host: 'auth-portal.warden.local',
+            sourceIp: '185.213.154.66',
+            action: 'BRUTE_FORCE_BLOCKED',
+            protocol: 'HTTP',
+            username: 'admin@warden.local',
+            vpnDetected: true,
+            vpnProvider: 'Mullvad VPN',
+            summary: 'Brute force via Mullvad VPN'
+          }
+        })
+      })
+    );
+    expect(ingestRes.status).toBe(201);
+    const body = await ingestRes.json();
+    expect(body.ingestedLogs).toBe(1);
+    expect(body.ingestedAlerts).toBe(2);
+    const ruleIds = body.alerts.map((a) => a.ruleId);
+    expect(ruleIds).toContain('RUL-109');
+    expect(ruleIds).toContain('RUL-125');
   });
 });

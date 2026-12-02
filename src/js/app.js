@@ -2741,6 +2741,76 @@
       });
   }
 
+  var lastTelemetryUpdatedAt = '';
+  var telemetryPollTimerId = null;
+
+  function mergeTelemetryFeed(feed) {
+    if (!feed || typeof feed !== 'object') return;
+    if (feed.updatedAt && feed.updatedAt === lastTelemetryUpdatedAt) return;
+    lastTelemetryUpdatedAt = feed.updatedAt || String(Date.now());
+
+    var incomingAlerts = Array.isArray(feed.alerts) ? feed.alerts : [];
+    var incomingLogs = Array.isArray(feed.logs) ? feed.logs : [];
+    var changed = false;
+
+    incomingAlerts.forEach(function (item) {
+      var idx = state.alerts.findIndex(function (a) { return a.id === item.id; });
+      if (idx >= 0) {
+        var existing = state.alerts[idx];
+        if (existing.eventCount !== item.eventCount || existing.lastSeenUtc !== item.lastSeenUtc) {
+          state.alerts[idx] = Object.assign({}, existing, item, { disposition: existing.disposition });
+          changed = true;
+        }
+      } else {
+        state.alerts.unshift(item);
+        changed = true;
+        var matchedRule = state.rules.find(function (r) { return r.id === item.ruleId; });
+        if (matchedRule) {
+          matchedRule.hits24h = (Number(matchedRule.hits24h) || 0) + 1;
+        }
+      }
+    });
+
+    incomingLogs.forEach(function (logItem) {
+      var exists = state.logs.some(function (l) { return l.id === logItem.id; });
+      if (!exists) {
+        state.logs.unshift(logItem);
+        changed = true;
+      }
+    });
+
+    if (changed) {
+      state.logs = state.logs.slice(0, 500);
+      syncShellChrome();
+      if (state.telemetryState === 'sample') {
+        renderCurrentView(false);
+      }
+    }
+  }
+
+  function pollLiveTelemetryFeed() {
+    if (typeof window.fetch !== 'function' || window.location.protocol === 'file:') {
+      return;
+    }
+    window
+      .fetch('/api/telemetry/feed', { credentials: 'same-origin' })
+      .then(function (res) {
+        return res.ok ? res.json() : null;
+      })
+      .then(function (feed) {
+        if (feed) mergeTelemetryFeed(feed);
+      })
+      .catch(function () {
+        // Ignore transient polling failures
+      });
+  }
+
+  function startTelemetryPolling() {
+    if (telemetryPollTimerId !== null) return;
+    pollLiveTelemetryFeed();
+    telemetryPollTimerId = window.setInterval(pollLiveTelemetryFeed, 2500);
+  }
+
   function init() {
     state.route = parseRouteFromHash();
     applyTheme(state.theme, false);
@@ -2748,6 +2818,7 @@
     bindEvents();
     renderCurrentView(true);
     loadRuntimeConfig();
+    startTelemetryPolling();
   }
 
   window.WardenSIEM = {
