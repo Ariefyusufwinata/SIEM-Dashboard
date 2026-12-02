@@ -135,6 +135,51 @@ export function createCorrelationEngine() {
       });
     }
 
+    // 4. Docker container TLS/ACME or critical/high service errors (SYS-TLS / SYS-ERR)
+    if (generatedAlerts.length === 0 && log.facility === 'docker') {
+      if (/(acme|certificate|tls|ssl)/i.test(textBlob) && /(unable|error|failed|cannot)/i.test(textBlob)) {
+        generatedAlerts.push({
+          ruleId: 'SYS-TLS',
+          title: `Gangguan sertifikat TLS / ACME pada ${log.host}`,
+          severity: 'high',
+          mitreTactic: 'Impact',
+          mitreTechniqueId: 'T1498',
+          mitreTechniqueName: 'Network Denial of Service',
+          affectedHost: log.host,
+          sourceIp: log.sourceIp,
+          destinationIp: log.destinationIp,
+          destinationPort: 443,
+          protocol: 'TLS',
+          eventCount: 1,
+          firstSeenUtc: nowIso,
+          lastSeenUtc: nowIso,
+          processName: `docker/${log.host}`,
+          dedupeKey: `sys-tls-${log.host}`,
+          rawPayload: JSON.stringify({ correlatedFromLogId: log.id, summary: log.summary })
+        });
+      } else if (log.severity === 'critical' || log.severity === 'high') {
+        generatedAlerts.push({
+          ruleId: 'SYS-ERR',
+          title: `Error layanan terdeteksi pada container ${log.host}`,
+          severity: log.severity,
+          mitreTactic: 'Impact',
+          mitreTechniqueId: 'T1499',
+          mitreTechniqueName: 'Endpoint Denial of Service',
+          affectedHost: log.host,
+          sourceIp: log.sourceIp,
+          destinationIp: log.destinationIp,
+          destinationPort: 80,
+          protocol: log.protocol || 'DOCKER',
+          eventCount: 1,
+          firstSeenUtc: nowIso,
+          lastSeenUtc: nowIso,
+          processName: `docker/${log.host}`,
+          dedupeKey: `sys-err-${log.host}-${log.severity}`,
+          rawPayload: JSON.stringify({ correlatedFromLogId: log.id, summary: log.summary })
+        });
+      }
+    }
+
     return generatedAlerts;
   }
 

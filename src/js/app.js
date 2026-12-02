@@ -624,11 +624,17 @@
       dispSelect.value = state.triageDisposition;
     }
 
-    var totalAlerts = Math.max(1, state.alerts.length);
-    var critTotal = state.alerts.filter(function (a) { return a.severity === 'critical'; }).length;
-    var highTotal = state.alerts.filter(function (a) { return a.severity === 'high'; }).length;
-    var medTotal = state.alerts.filter(function (a) { return a.severity === 'medium'; }).length;
-    var lowTotal = state.alerts.filter(function (a) { return a.severity === 'low'; }).length;
+    // Hitung sebaran harian dari seluruh log container & alert yang sudah di-crawl hari ini
+    var todayUtc = new Date().toISOString().slice(0, 10);
+    var todayLogs = state.logs.filter(function (l) {
+      return !l.timestampUtc || String(l.timestampUtc).slice(0, 10) === todayUtc;
+    });
+    var sourceItems = todayLogs.length > 0 ? todayLogs : state.alerts;
+
+    var critTotal = sourceItems.filter(function (a) { return a.severity === 'critical'; }).length;
+    var highTotal = sourceItems.filter(function (a) { return a.severity === 'high'; }).length;
+    var medTotal = sourceItems.filter(function (a) { return a.severity === 'medium'; }).length;
+    var lowTotal = sourceItems.filter(function (a) { return a.severity === 'low'; }).length;
 
     function renderSeverityPieChart(crit, high, med, low) {
       var sum = crit + high + med + low;
