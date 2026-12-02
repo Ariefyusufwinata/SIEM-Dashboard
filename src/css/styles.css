@@ -2719,3 +2719,64 @@ html[data-theme='dark'] #attack-tree-modal-backdrop {
   background: #e5e7eb;
   color: #374151;
 }
+
+.quick-pivots {
+  display: block;
+}
+
+.container-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.container-full-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.container-list-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle, #d8d8d2);
+  border-radius: 6px;
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #16181d);
+  cursor: pointer;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.container-list-item:hover {
+  background: var(--bg-canvas, #f4f4f2);
+}
+
+.container-list-item.is-active {
+  background: #164e63;
+  border-color: #164e63;
+  color: #ffffff;
+}
+
+.container-list-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.container-list-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 11.5px;
+}

@@ -1214,27 +1214,35 @@
       .map(function (c) {
         var isActive = currentQuery === c.name;
         return (
-          '<button type="button" class="btn btn-compact mono' +
-          (isActive ? ' btn-primary' : '') +
+          '<button type="button" class="container-list-item' +
+          (isActive ? ' is-active' : '') +
           '" data-action="toggle-container-filter" data-term="' +
           escapeHtml(c.name) +
           '" aria-pressed="' +
           String(isActive) +
           '">' +
-          escapeHtml(c.name) +
+          '<span class="mono container-list-name">' + escapeHtml(c.name) + '</span>' +
+          '<span class="container-list-meta">' +
+          '<span class="discovery-pill ' + (c.state === 'running' ? 'is-ok' : 'is-warn') + '">' + escapeHtml(c.state) + '</span>' +
+          '<span class="mono">' + (isActive ? 'Dipilih' : 'Lihat Log') + '</span>' +
+          '</span>' +
           '</button>'
         );
       })
       .join('');
 
     pivotsZone.innerHTML =
+      '<div class="container-list-header">' +
       '<span class="pivot-caption">Container terdeteksi (' +
       (state.discoveredContainers || []).length +
       '):</span>' +
-      (containerPivots || '<span class="mono" style="font-size:12px;">Menunggu discovery container...</span>') +
       (hasFilters
         ? '<button type="button" class="btn btn-compact" data-action="reset-log-filters">Tampilkan Semua</button>'
-        : '');
+        : '') +
+      '</div>' +
+      '<div class="container-full-list">' +
+      (containerPivots || '<span class="mono" style="font-size:12px;">Menunggu discovery container...</span>') +
+      '</div>';
 
     if (filtered.length === 0) {
       resultsZone.innerHTML =
