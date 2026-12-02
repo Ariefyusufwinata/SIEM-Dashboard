@@ -666,6 +666,58 @@
     var medTotal = state.alerts.filter(function (a) { return a.severity === 'medium'; }).length;
     var lowTotal = state.alerts.filter(function (a) { return a.severity === 'low'; }).length;
 
+    function renderSeverityPieChart(crit, high, med, low) {
+      var sum = crit + high + med + low;
+      var radius = 36;
+      var circumference = 2 * Math.PI * radius;
+      var slices = [
+        { label: 'Kritis', count: crit, color: '#dc2626' },
+        { label: 'Tinggi', count: high, color: '#ea580c' },
+        { label: 'Sedang', count: med, color: '#d97706' },
+        { label: 'Rendah', count: low, color: '#2563eb' }
+      ];
+
+      var arcsHtml = '<circle cx="48" cy="48" r="' + radius + '" fill="none" stroke="#e5e7eb" stroke-width="14" />';
+      if (sum > 0) {
+        var offsetAcc = 0;
+        slices.forEach(function (s) {
+          if (s.count <= 0) return;
+          var segLen = (s.count / sum) * circumference;
+          arcsHtml +=
+            '<circle cx="48" cy="48" r="' + radius + '" fill="none" stroke="' + s.color + '" stroke-width="14" ' +
+            'stroke-dasharray="' + segLen.toFixed(2) + ' ' + circumference.toFixed(2) + '" ' +
+            'stroke-dashoffset="' + (-offsetAcc).toFixed(2) + '" ' +
+            'transform="rotate(-90 48 48)" />';
+          offsetAcc += segLen;
+        });
+      }
+
+      var legendHtml = slices
+        .map(function (s) {
+          var pct = sum > 0 ? Math.round((s.count / sum) * 100) : 0;
+          return (
+            '<div class="pie-legend-row">' +
+            '<span class="pie-dot" style="background:' + s.color + '"></span>' +
+            '<span class="pie-legend-label">' + s.label + '</span>' +
+            '<strong class="mono">' + s.count + '</strong>' +
+            '<span class="pie-legend-pct mono">(' + pct + '%)</span>' +
+            '</div>'
+          );
+        })
+        .join('');
+
+      return (
+        '<div class="sev-pie-wrap" aria-label="Pie chart harian sebaran peringatan">' +
+        '<svg class="sev-pie-svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Pie chart peringatan harian">' +
+        arcsHtml +
+        '<text x="48" y="46" text-anchor="middle" class="pie-center-num">' + sum + '</text>' +
+        '<text x="48" y="59" text-anchor="middle" class="pie-center-sub">Total</text>' +
+        '</svg>' +
+        '<div class="sev-pie-legend">' + legendHtml + '</div>' +
+        '</div>'
+      );
+    }
+
     postureZone.innerHTML =
       '<section class="posture-strip" aria-label="Ringkasan kondisi keamanan">' +
       '<div class="posture-primary panel">' +
@@ -679,20 +731,7 @@
       '</div>' +
       '<button type="button" class="btn btn-primary btn-compact" data-action="focus-urgent">Tampilkan yang Belum Dicek</button>' +
       '</div>' +
-      '<div class="sev-meter-wrap" aria-label="Sebaran tingkat bahaya peringatan">' +
-      '<div class="sev-meter-track" aria-hidden="true">' +
-      '<span class="sev-meter-seg meter-crit" style="width:' + Math.round((critTotal / totalAlerts) * 100) + '%"></span>' +
-      '<span class="sev-meter-seg meter-high" style="width:' + Math.round((highTotal / totalAlerts) * 100) + '%"></span>' +
-      '<span class="sev-meter-seg meter-med" style="width:' + Math.round((medTotal / totalAlerts) * 100) + '%"></span>' +
-      '<span class="sev-meter-seg meter-low" style="width:' + Math.round((lowTotal / totalAlerts) * 100) + '%"></span>' +
-      '</div>' +
-      '<div class="sev-meter-legend mono">' +
-      '<span>Kritis: ' + critTotal + '</span>' +
-      '<span>Tinggi: ' + highTotal + '</span>' +
-      '<span>Sedang: ' + medTotal + '</span>' +
-      '<span>Rendah: ' + lowTotal + '</span>' +
-      '</div>' +
-      '</div>' +
+      renderSeverityPieChart(critTotal, highTotal, medTotal, lowTotal) +
       '</div>' +
       '<div class="posture-secondary panel">' +
       '<div class="metric-cell"><span class="metric-label">Perangkat Diisolasi</span><strong class="metric-value mono">' +

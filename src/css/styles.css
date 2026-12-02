@@ -2580,3 +2580,59 @@ html[data-theme='dark'] #attack-tree-modal-backdrop {
   background: #4b5563;
   cursor: not-allowed;
 }
+
+.sev-pie-wrap {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle, #e4e4de);
+  flex-wrap: wrap;
+}
+
+.sev-pie-svg {
+  flex-shrink: 0;
+}
+
+.pie-center-num {
+  font-size: 16px;
+  font-weight: 700;
+  fill: var(--text-primary, #16181d);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.pie-center-sub {
+  font-size: 9.5px;
+  fill: var(--text-secondary, #5a606c);
+}
+
+.sev-pie-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 6px 16px;
+  flex: 1;
+}
+
+.pie-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.pie-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pie-legend-label {
+  color: var(--text-secondary, #5a606c);
+}
+
+.pie-legend-pct {
+  color: var(--text-secondary, #5a606c);
+  font-size: 11.5px;
+}
