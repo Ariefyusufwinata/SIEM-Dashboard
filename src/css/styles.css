@@ -2487,6 +2487,7 @@ html[data-theme='dark'] #attack-tree-modal-backdrop {
 .login-brand {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   margin-bottom: 14px;
 }
@@ -2508,13 +2509,15 @@ html[data-theme='dark'] #attack-tree-modal-backdrop {
 }
 
 .login-title {
-  margin: 0 0 6px;
+  margin: 0 0 20px;
   font-size: 20px;
+  text-align: center;
 }
 
 .login-desc {
   margin: 0 0 18px;
   font-size: 13px;
+  text-align: center;
   color: var(--text-secondary, #5a606c);
 }
 
