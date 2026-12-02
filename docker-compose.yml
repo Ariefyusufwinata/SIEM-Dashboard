@@ -3,13 +3,18 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    user: "0:0"
     env_file:
       - path: .env
         required: false
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
-      PORT: 4200
+      PORT: ${PORT:-4200}
+      ENABLE_DOCKER_COLLECTOR: ${ENABLE_DOCKER_COLLECTOR:-auto}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - warden_telemetry_data:/app/src/data
     expose:
       - "4200"
     ports:
@@ -19,3 +24,6 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+volumes:
+  warden_telemetry_data:

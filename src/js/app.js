@@ -1099,6 +1099,7 @@
       '<label class="field-label" for="log-facility">Sumber</label>' +
       '<select id="log-facility" class="field-select">' +
       '<option value="all">Semua sumber</option>' +
+      '<option value="docker">Container (docker)</option>' +
       '<option value="auth">Login (auth)</option>' +
       '<option value="edr">Perangkat (edr)</option>' +
       '<option value="dns">DNS (dns)</option>' +
@@ -1131,6 +1132,17 @@
       '<div id="logs-pivots-zone" class="quick-pivots"></div>' +
       '</section>' +
       '<div id="logs-results-zone"></div>' +
+      '<section class="panel" aria-label="Container Discovery">' +
+      '<div class="panel-head">' +
+      '<h2>Penemuan Container Server (Docker Discovery)</h2>' +
+      '<span class="mono" id="docker-discovery-status">' +
+      (state.dockerCollectorActive ? 'SOCKET AKTIF (' + (state.discoveredContainers || []).length + ' container)' : 'MODE LOKAL (Socket Docker tidak terpasang)') +
+      '</span>' +
+      '</div>' +
+      '<div id="docker-discovery-body">' +
+      renderDiscoveredContainersHtml() +
+      '</div>' +
+      '</section>' +
       '</div>';
 
     var fEl = document.getElementById('log-facility');
@@ -2755,9 +2767,53 @@
   var lastTelemetryUpdatedAt = '';
   var telemetryPollTimerId = null;
 
+  function renderDiscoveredContainersHtml() {
+    var list = Array.isArray(state.discoveredContainers) ? state.discoveredContainers : [];
+    if (!state.dockerCollectorActive) {
+      return '<p class="page-lead" style="padding:12px 16px;margin:0;">Pasang volume <code>/var/run/docker.sock:/var/run/docker.sock:ro</code> di Dokploy agar SIEM otomatis mendeteksi dan membaca log seluruh container di server.</p>';
+    }
+    if (list.length === 0) {
+      return '<p class="page-lead" style="padding:12px 16px;margin:0;">Belum ada container terdeteksi di host Docker.</p>';
+    }
+    var rows = list
+      .map(function (c) {
+        var badgeClass = c.state === 'running' ? 'sev-low' : 'sev-medium';
+        return (
+          '<tr>' +
+          '<td class="mono">' + escapeHtml(c.id) + '</td>' +
+          '<td><strong>' + escapeHtml(c.name) + '</strong></td>' +
+          '<td class="mono">' + escapeHtml(c.image) + '</td>' +
+          '<td><span class="sev-badge ' + badgeClass + '">' + escapeHtml(c.state) + '</span></td>' +
+          '<td class="mono">' + escapeHtml(c.streaming || 'idle') + '</td>' +
+          '</tr>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+      '<th>ID</th><th>Nama Container</th><th>Image</th><th>Status</th><th>Log Stream</th>' +
+      '</tr></thead><tbody>' +
+      rows +
+      '</tbody></table></div>'
+    );
+  }
+
   function mergeTelemetryFeed(feed) {
     if (!feed || typeof feed !== 'object') return;
-    if (feed.updatedAt && feed.updatedAt === lastTelemetryUpdatedAt) return;
+    var containersChanged = false;
+    if (typeof feed.dockerCollectorActive === 'boolean' && state.dockerCollectorActive !== feed.dockerCollectorActive) {
+      state.dockerCollectorActive = feed.dockerCollectorActive;
+      containersChanged = true;
+    }
+    if (Array.isArray(feed.containers)) {
+      var prevJson = JSON.stringify(state.discoveredContainers || []);
+      var nextJson = JSON.stringify(feed.containers);
+      if (prevJson !== nextJson) {
+        state.discoveredContainers = feed.containers;
+        containersChanged = true;
+      }
+    }
+    if (feed.updatedAt && feed.updatedAt === lastTelemetryUpdatedAt && !containersChanged) return;
     lastTelemetryUpdatedAt = feed.updatedAt || String(Date.now());
 
     var incomingAlerts = Array.isArray(feed.alerts) ? feed.alerts : [];
@@ -2790,7 +2846,7 @@
       }
     });
 
-    if (changed) {
+    if (changed || containersChanged) {
       state.logs = state.logs.slice(0, 500);
       syncShellChrome();
       if (state.telemetryState === 'sample') {

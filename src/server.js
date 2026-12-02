@@ -14,6 +14,7 @@ import {
   loadAppEnv,
   resolveServerConfig
 } from './config/env.js';
+import { startDockerLogCollector } from './docker_collector.js';
 import { createTelemetryStore } from './telemetry_store.js';
 
 const SRC_ROOT = import.meta.dir;
@@ -53,6 +54,7 @@ function isSensitivePath(pathname) {
     pathname.startsWith('/tests') ||
     pathname === '/auth.js' ||
     pathname === '/correlation_engine.js' ||
+    pathname === '/docker_collector.js' ||
     pathname === '/server.js' ||
     pathname === '/telemetry_store.js' ||
     pathname.includes('..')
@@ -69,7 +71,11 @@ function isIngestAuthorized(req, env) {
   return apiKeyHeader === ingestKey || authHeader === `Bearer ${ingestKey}`;
 }
 
-export function createFetchHandler(env = loadAppEnv(), telemetryStore = createTelemetryStore()) {
+export function createFetchHandler(
+  env = loadAppEnv(),
+  telemetryStore = createTelemetryStore(),
+  collector = { active: false, getDiscoveredContainers: () => [] }
+) {
   const dashboardAuthKey = String(env.DASHBOARD_AUTH_KEY || '').trim();
   const dashboardUsers = decryptDashboardUsers(env.DASHBOARD_USERS_ENCRYPTED, dashboardAuthKey);
   const loginGateEnabled = dashboardUsers.size > 0;
@@ -209,13 +215,41 @@ export function createFetchHandler(env = loadAppEnv(), telemetryStore = createTe
     }
 
     if (pathname === '/api/telemetry/feed' && req.method === 'GET') {
-      return new Response(JSON.stringify(telemetryStore.getFeed()), {
-        status: 200,
-        headers: buildSecurityHeaders(env, {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'no-store'
-        })
-      });
+      const feed = telemetryStore.getFeed();
+      return new Response(
+        JSON.stringify({
+          ...feed,
+          dockerCollectorActive: Boolean(collector && collector.active),
+          containers: collector && typeof collector.getDiscoveredContainers === 'function'
+            ? collector.getDiscoveredContainers()
+            : []
+        }),
+        {
+          status: 200,
+          headers: buildSecurityHeaders(env, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store'
+          })
+        }
+      );
+    }
+
+    if (pathname === '/api/containers' && req.method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          active: Boolean(collector && collector.active),
+          containers: collector && typeof collector.getDiscoveredContainers === 'function'
+            ? collector.getDiscoveredContainers()
+            : []
+        }),
+        {
+          status: 200,
+          headers: buildSecurityHeaders(env, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store'
+          })
+        }
+      );
     }
 
     if (pathname === '/api/telemetry/clear' && req.method === 'POST') {
@@ -281,13 +315,22 @@ if (import.meta.main) {
   const { host, port } = resolveServerConfig(env);
   const appName = String(env.PUBLIC_APP_NAME || '').trim() || '[WARDEN]';
   const appEnv = String(env.PUBLIC_ENVIRONMENT || '').trim() || 'production';
+  const telemetryStore = createTelemetryStore();
+  const collector = startDockerLogCollector(telemetryStore, {
+    socketPath: env.DOCKER_SOCKET_PATH || '/var/run/docker.sock',
+    enabled: env.ENABLE_DOCKER_COLLECTOR || 'auto'
+  });
+
   const server = Bun.serve({
     hostname: host,
     port,
-    fetch: createFetchHandler(env)
+    fetch: createFetchHandler(env, telemetryStore, collector)
   });
 
   console.log(
     `${appName} SIEM Console (${appEnv}) listening on http://${server.hostname}:${server.port}/`
   );
+  if (collector.active) {
+    console.log(`${appName} Docker socket log collector active (/var/run/docker.sock)`);
+  }
 }
