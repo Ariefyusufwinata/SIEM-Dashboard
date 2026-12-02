@@ -1203,12 +1203,17 @@
       state.logAction !== 'all' ||
       state.logSeverity !== 'all';
 
+    var currentQuery = state.logSearchQuery.trim();
     var containerPivots = (state.discoveredContainers || [])
-      .slice(0, 5)
       .map(function (c) {
+        var isActive = currentQuery === c.name;
         return (
-          '<button type="button" class="btn btn-compact mono" data-action="quick-log-search" data-term="' +
+          '<button type="button" class="btn btn-compact mono' +
+          (isActive ? ' btn-primary' : '') +
+          '" data-action="toggle-container-filter" data-term="' +
           escapeHtml(c.name) +
+          '" aria-pressed="' +
+          String(isActive) +
           '">' +
           escapeHtml(c.name) +
           '</button>'
@@ -1217,10 +1222,12 @@
       .join('');
 
     pivotsZone.innerHTML =
-      '<span class="pivot-caption">Container terdeteksi:</span>' +
-      (containerPivots || '<span class="mono" style="font-size:12px;">Menunggu log masuk...</span>') +
+      '<span class="pivot-caption">Container terdeteksi (' +
+      (state.discoveredContainers || []).length +
+      '):</span>' +
+      (containerPivots || '<span class="mono" style="font-size:12px;">Menunggu discovery container...</span>') +
       (hasFilters
-        ? '<button type="button" class="btn btn-compact" data-action="reset-log-filters">Hapus Filter</button>'
+        ? '<button type="button" class="btn btn-compact" data-action="reset-log-filters">Tampilkan Semua</button>'
         : '');
 
     if (filtered.length === 0) {
@@ -1280,6 +1287,7 @@
             ' (' +
             escapeHtml(entry.protocol) +
             ')</span></div>' +
+            renderInlineLogAnalysis(entry) +
             '<details class="tech-details">' +
             '<summary class="tech-summary">Lihat Data Log Mentah (Syslog)</summary>' +
             '<div class="tech-details-body">' +
@@ -1299,6 +1307,9 @@
             '">Cari IP Pengirim (' +
             escapeHtml(entry.sourceIp) +
             ')</button>' +
+            '<button type="button" class="btn btn-compact btn-primary" data-action="promote-log-incident" data-log-id="' +
+            escapeHtml(entry.id) +
+            '">Buat Kasus Insiden</button>' +
             '</div>' +
             '</div>'
             : '') +
@@ -2271,7 +2282,7 @@
       thresholdCount: threshold,
       windowMinutes: windowMins,
       hits24h: 0,
-      falsePositiveNote: 'Custom rule added in current session [SAMPLE TELEMETRY].',
+      falsePositiveNote: 'Custom rule added in current session.',
       sigmaYaml: yamlText
     };
 
@@ -2289,6 +2300,124 @@
     }
     announce('Aturan deteksi ' + newRule.id + ' berhasil dibuat dan diaktifkan.');
     renderCurrentView(true);
+  }
+
+  function analyzeLiveLog(entry) {
+    var text = String((entry.summary || '') + ' ' + (entry.rawSyslog || '')).toLowerCase();
+    var action = String(entry.action || '').toUpperCase();
+
+    if (action === 'BRUTE_FORCE_BLOCKED' || action === 'AUTH_FAIL' || /brute.?force|invalid_grant|401\b/.test(text)) {
+      return {
+        category: 'Brute Force / Percobaan Paksa Login',
+        ruleId: 'RUL-109',
+        mitreId: 'T1110.001',
+        whatHappened: 'Terdeteksi kegagalan autentikasi berulang atau pemblokiran brute force pada ' + entry.host + '.',
+        recommendation: 'Periksa IP pengirim (' + entry.sourceIp + '), verifikasi apakah percobaan login sah, atau buat Kasus Insiden jika berulang.'
+      };
+    }
+    if (action === 'AUTH_SUCCESS_VPN' || /vpn|proxy|tor\b/.test(text)) {
+      return {
+        category: 'Akses via VPN / Proxy Anonim',
+        ruleId: 'RUL-125',
+        mitreId: 'T1090.003',
+        whatHappened: 'Koneksi login terdeteksi berasal dari exit node VPN atau jaringan proxy anonim.',
+        recommendation: 'Konfirmasi apakah operator menggunakan VPN korporat yang sah; jika tidak, cabut sesi dan isolasi akun.'
+      };
+    }
+    if (/(union\s+select|'\s*or\s*1=1|\/etc\/passwd|<script>)/.test(text)) {
+      return {
+        category: 'Indikasi Injeksi Web / Eksploitasi',
+        ruleId: 'RUL-110',
+        mitreId: 'T1190',
+        whatHappened: 'Payload log mengandung pola SQL Injection, Command Injection, atau XSS.',
+        recommendation: 'Segera eskalasi ke Kasus Insiden dan blokir IP sumber (' + entry.sourceIp + ') di firewall/WAF.'
+      };
+    }
+    if (/(acme|certificate|tls|ssl)/.test(text) && /(unable|error|failed|cannot)/.test(text)) {
+      return {
+        category: 'Gangguan Sertifikat TLS / ACME',
+        ruleId: 'SYS-TLS',
+        mitreId: 'T1498',
+        whatHappened: 'Reverse proxy gagal memperbarui atau memvalidasi sertifikat SSL/TLS untuk domain terkait.',
+        recommendation: 'Periksa record DNS domain dan pastikan port 80/443 dapat diakses oleh challenge ACME.'
+      };
+    }
+    if (entry.severity === 'critical' || entry.severity === 'high' || /(fatal|panic|error|exception|500\b|502\b|503\b)/.test(text)) {
+      return {
+        category: 'Anomali / Error Layanan Container',
+        ruleId: 'SYS-ERR',
+        mitreId: 'T1499',
+        whatHappened: 'Container ' + entry.host + ' mencatat pesan error atau kegagalan layanan tingkat tinggi.',
+        recommendation: 'Periksa log lengkap container ' + entry.host + ', resource CPU/RAM, atau eskalasi ke Kasus Insiden.'
+      };
+    }
+    return {
+      category: 'Aktivitas Operasional Normal',
+      ruleId: 'INFO',
+      mitreId: '-',
+      whatHappened: 'Log operasional rutin dari ' + entry.host + ' tanpa pola serangan yang cocok.',
+      recommendation: 'Tidak perlu tindakan darurat; tetap pantau jika frekuensi meningkat.'
+    };
+  }
+
+  function renderInlineLogAnalysis(entry) {
+    var analysis = analyzeLiveLog(entry);
+    return (
+      '<div class="detail-explain-box">' +
+      '<div class="detail-meta mono"><strong>Analisa Langsung SIEM</strong> · <span>' +
+      escapeHtml(analysis.ruleId) +
+      (analysis.mitreId !== '-' ? ' (' + escapeHtml(analysis.mitreId) + ')' : '') +
+      '</span> · <span>' +
+      escapeHtml(analysis.category) +
+      '</span></div>' +
+      '<p style="margin:6px 0 4px;">' +
+      escapeHtml(analysis.whatHappened) +
+      '</p>' +
+      '<p class="page-lead" style="margin:0;"><strong>Rekomendasi:</strong> ' +
+      escapeHtml(analysis.recommendation) +
+      '</p>' +
+      '</div>'
+    );
+  }
+
+  function promoteLogToIncident(logId) {
+    var entry = state.logs.find(function (l) {
+      return l.id === logId;
+    });
+    if (!entry) return;
+    var analysis = analyzeLiveLog(entry);
+    var newIncId = 'INC-' + (311 + state.incidents.length);
+    var nowUtc = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    var created = {
+      id: newIncId,
+      title: analysis.category + ' (' + entry.host + ')',
+      severity: entry.severity || 'medium',
+      status: 'open',
+      ownerStation: '[SOC-T1]',
+      openedUtc: nowUtc,
+      affectedAssets: [entry.host],
+      linkedAlertIds: [],
+      summary: analysis.whatHappened + ' Catatan: ' + entry.summary + ' (' + entry.id + ').',
+      playbook: [
+        { id: newIncId + '-pb1', label: 'Periksa detail log pada container ' + entry.host, completed: true },
+        { id: newIncId + '-pb2', label: 'Tindak lanjuti: ' + analysis.recommendation, completed: false },
+        { id: newIncId + '-pb3', label: 'Catat akar masalah dan tutup kasus jika selesai', completed: false }
+      ],
+      notes: [
+        {
+          id: newIncId + '-nt1',
+          timestampUtc: nowUtc,
+          authorStation: '[SOC-T1]',
+          body: 'Kasus insiden dibuat langsung dari log ' + entry.id + ' (' + entry.host + ').'
+        }
+      ]
+    };
+
+    state.incidents = [created].concat(state.incidents);
+    state.selectedIncidentId = newIncId;
+    announce('Kasus insiden ' + newIncId + ' dibuat dari log ' + entry.id + '.');
+    syncShellChrome();
+    navigateTo('incidents');
   }
 
   function promoteAlertToIncident(alertId) {
@@ -2320,7 +2449,7 @@
         alert.sourceIp +
         ' (' +
         alert.id +
-        ') [SAMPLE TELEMETRY].',
+        ').',
       playbook: [
         { id: newIncId + '-pb1', label: 'Periksa detail peringatan pada ' + alert.affectedHost, completed: true },
         {
@@ -2547,6 +2676,19 @@
         toggleLiveTail();
       } else if (action === 'export-logs') {
         exportFilteredLogsJson();
+      } else if (action === 'toggle-container-filter') {
+        var cTerm = target.getAttribute('data-term') || '';
+        state.logSearchQuery = state.logSearchQuery === cTerm ? '' : cTerm;
+        var lInputToggle = document.getElementById('log-query-input');
+        if (lInputToggle) lInputToggle.value = state.logSearchQuery;
+        announce(
+          state.logSearchQuery
+            ? 'Menyaring catatan untuk container "' + state.logSearchQuery + '".'
+            : 'Menampilkan log dari semua container.'
+        );
+        updateLogsDynamic();
+      } else if (action === 'promote-log-incident') {
+        promoteLogToIncident(target.getAttribute('data-log-id'));
       } else if (action === 'quick-log-search') {
         state.logSearchQuery = target.getAttribute('data-term') || '';
         var lInput = document.getElementById('log-query-input');

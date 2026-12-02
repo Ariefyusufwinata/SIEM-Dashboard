@@ -85,7 +85,8 @@ export function startDockerLogCollector(telemetryStore, options = {}) {
         if (!value || value.length === 0) continue;
 
         const lines = stripDockerFrameHeaders(value);
-        for (const rawLine of lines) {
+        for (const rawWithAnsi of lines) {
+          const rawLine = rawWithAnsi.replace(/\x1b\[[0-9;]*m/g, '').trim();
           if (!rawLine) continue;
           const spaceIdx = rawLine.indexOf(' ');
           let timestampUtc = new Date().toISOString();
