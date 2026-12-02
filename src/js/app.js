@@ -75,7 +75,7 @@
 
     ruleTactic: 'all',
     ruleSearch: '',
-    expandedRuleId: 'RUL-101',
+    expandedRuleId: null,
 
     incidentStatusFilter: 'all',
     selectedIncidentId: 'INC-310',
