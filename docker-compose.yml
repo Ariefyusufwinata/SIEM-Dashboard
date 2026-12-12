@@ -16,7 +16,7 @@ services:
       # yang hanya mengizinkan endpoint baca, jangan memasang /var/run/docker.sock langsung.
       ENABLE_DOCKER_COLLECTOR: ${ENABLE_DOCKER_COLLECTOR:-false}
     volumes:
-      - warden_telemetry_data:/app/data
+      - warden_siem_data:/app/data
     ports:
       - "${PORT:-4200}:4200"
     tmpfs:
@@ -52,7 +52,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  warden_telemetry_data:
+  warden_siem_data:
   zenprimax_lab_data:
 
 networks:
