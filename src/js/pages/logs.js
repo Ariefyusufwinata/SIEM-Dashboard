@@ -261,6 +261,7 @@ async function importExternalLogFile(file) {
       });
     }
 
+    parsedLogs = parsedLogs.map(normalizeExternalLogItem);
     var summary = { total: parsedLogs.length, info: 0, warn: 0, error: 0, anomalies: 0 };
     parsedLogs.forEach(function (item) {
       var lvl = String(item.level || 'info').toLowerCase();
@@ -705,6 +706,64 @@ function mountExternalLogsScaffold(container) {
   }
 }
 
+function stopExternalLogsLive() {
+  if (state.externalLogs.liveTimerId !== null) {
+    window.clearInterval(state.externalLogs.liveTimerId);
+    state.externalLogs.liveTimerId = null;
+  }
+  state.externalLogs.live = false;
+}
+
+function toggleExternalLogsLive() {
+  if (state.externalLogs.live) {
+    stopExternalLogsLive();
+    announce('Auto-refresh log eksternal dimatikan.');
+    refreshExternalLogsPanel();
+    return;
+  }
+  var targetUrl = String(state.externalLogs.url || '').trim();
+  if (!targetUrl) {
+    state.externalLogs.error = 'Masukkan URL API log terlebih dahulu sebelum mengaktifkan Live.';
+    refreshExternalLogsPanel();
+    return;
+  }
+  state.externalLogs.live = true;
+  fetchExternalLogs();
+  state.externalLogs.liveTimerId = window.setInterval(function () {
+    if (state.route === 'external-logs' && state.externalLogs.live && !state.externalLogs.loading) {
+      fetchExternalLogs();
+    }
+  }, state.externalLogs.intervalMs || 5000);
+  announce('Auto-refresh log eksternal aktif setiap 5 detik.');
+  refreshExternalLogsPanel();
+}
+
+function normalizeExternalLogItem(item) {
+  if (!item || typeof item !== 'object') return item;
+  var ts = item.timestamp;
+  if (typeof ts === 'number' || (/^\d{10,13}$/.test(String(ts || '')))) {
+    var num = Number(ts);
+    ts = new Date(num < 1e12 ? num * 1000 : num).toISOString();
+  }
+  var proxy = item.proxy && typeof item.proxy === 'object' ? item.proxy : null;
+  var lvl = String(item.level || 'info').toLowerCase();
+  var status = item.statusCode !== undefined && item.statusCode !== null
+    ? item.statusCode
+    : proxy && proxy.statusCode !== undefined
+      ? proxy.statusCode
+      : null;
+  var msg = item.message || (proxy ? ((proxy.method || '') + ' ' + (proxy.path || '')).trim() : '') || item.path || '-';
+  return Object.assign({}, item, {
+    timestamp: ts || '',
+    service: item.service || item.source || item.host || '-',
+    level: lvl,
+    statusCode: status,
+    clientIp: item.clientIp || item.ip || (proxy && proxy.clientIp) || '-',
+    message: msg,
+    isAnomaly: Boolean(item.isAnomaly) || Number(status) >= 500 || lvl === 'error'
+  });
+}
+
 function refreshExternalLogsPanel() {
   var panel = document.getElementById('external-logs-panel');
   if (!panel) return;
@@ -773,6 +832,7 @@ async function importExternalLogFile(file) {
       });
     }
 
+    parsedLogs = parsedLogs.map(normalizeExternalLogItem);
     var summary = { total: parsedLogs.length, info: 0, warn: 0, error: 0, anomalies: 0 };
     parsedLogs.forEach(function (item) {
       var lvl = String(item.level || 'info').toLowerCase();
@@ -824,7 +884,7 @@ async function fetchExternalLogs(overrideUrl) {
     ext.generatedAt = res.generatedAt || '';
     ext.windowMinutes = res.windowMinutes || null;
     ext.summary = res.summary || null;
-    ext.logs = Array.isArray(res.logs) ? res.logs : [];
+    ext.logs = Array.isArray(res.logs) ? res.logs.map(normalizeExternalLogItem) : [];
     if (Array.isArray(res.sources)) {
       ext.sources = res.sources;
     }
@@ -900,6 +960,7 @@ async function importExternalLogFile(file) {
       });
     }
 
+    parsedLogs = parsedLogs.map(normalizeExternalLogItem);
     var summary = { total: parsedLogs.length, info: 0, warn: 0, error: 0, anomalies: 0 };
     parsedLogs.forEach(function (item) {
       var lvl = String(item.level || 'info').toLowerCase();
@@ -1072,6 +1133,9 @@ function renderExternalLogsPanelHtml() {
     '<button type="submit" class="btn btn-primary" id="ext-logs-fetch-btn"' + (ext.loading ? ' disabled' : '') + '>' +
     (ext.loading ? 'Mengambil...' : 'Ambil Log') +
     '</button>' +
+    '<button type="button" class="btn ' + (ext.live ? 'btn-primary' : 'btn-compact') + '" id="ext-logs-live-btn">' +
+    (ext.live ? 'Live: Aktif (5d)' : 'Live: Mati') +
+    '</button>' +
     '<label class="btn btn-compact ext-import-label" for="ext-logs-file">Impor File</label>' +
     '<input type="file" id="ext-logs-file" accept=".json,.ndjson,.jsonl,.log,.txt" hidden>' +
     '</div>' +
@@ -1084,6 +1148,15 @@ function renderExternalLogsPanelHtml() {
     (ext.error ? '<p class="ext-logs-error" role="alert">' + escapeHtml(ext.error) + '</p>' : '') +
     summaryHtml +
     tableHtml +
+    '<details class="ext-raw-details"><summary>Integrasi Vercel Pro (Log Drains)</summary>' +
+    '<div class="ext-log-detail">' +
+    '<p class="ext-analysis-summary">Endpoint ingest Vercel sudah aktif di <code class="mono">/api/ingest/vercel</code> (format JSON / NDJSON).</p>' +
+    '<div class="ext-detail-grid">' +
+    '<div><span class="ext-detail-label">Endpoint URL</span><span class="mono">' + escapeHtml(window.location.origin + '/api/ingest/vercel') + '</span></div>' +
+    '<div><span class="ext-detail-label">Header Verifikasi</span><span class="mono">x-vercel-signature (VERCEL_DRAIN_SECRET)</span></div>' +
+    '</div>' +
+    '</div>' +
+    '</details>' +
     '</div>'
   );
 }
@@ -1095,6 +1168,7 @@ function bindExternalLogsEvents() {
   var saveCheck = document.getElementById('ext-logs-save');
   var levelFilter = document.getElementById('ext-level-filter');
   var fileInput = document.getElementById('ext-logs-file');
+  var liveBtn = document.getElementById('ext-logs-live-btn');
 
   if (urlInput) {
     urlInput.addEventListener('input', function () {
@@ -1128,8 +1202,12 @@ function bindExternalLogsEvents() {
     fileInput.addEventListener('change', function () {
       var file = fileInput.files && fileInput.files[0];
       if (!file) return;
+      stopExternalLogsLive();
       importExternalLogFile(file);
     });
+  }
+  if (liveBtn) {
+    liveBtn.addEventListener('click', toggleExternalLogsLive);
   }
 
   var panel = document.getElementById('external-logs-panel');
@@ -1265,6 +1343,7 @@ async function importExternalLogFile(file) {
       });
     }
 
+    parsedLogs = parsedLogs.map(normalizeExternalLogItem);
     var summary = { total: parsedLogs.length, info: 0, warn: 0, error: 0, anomalies: 0 };
     parsedLogs.forEach(function (item) {
       var lvl = String(item.level || 'info').toLowerCase();

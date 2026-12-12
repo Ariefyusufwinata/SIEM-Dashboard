@@ -41,7 +41,10 @@ var state = {
     logs: [],
     levelFilter: 'all',
     serviceFilter: 'all',
-    expandedLogId: null
+    expandedLogId: null,
+    live: false,
+    liveTimerId: null,
+    intervalMs: 5000
   },
 
   alerts: [],
