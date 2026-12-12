@@ -1,0 +1,18 @@
+{
+  "name": "zenprimax-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplikasi target tiruan ZenPrimax untuk menguji SIEM WARDEN (lingkungan lab, bukan situs asli).",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "simulate": "node scripts/simulate.mjs",
+    "simulate:respond": "node scripts/simulate.mjs --respond"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

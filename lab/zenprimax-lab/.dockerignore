@@ -1,0 +1,7 @@
+node_modules
+.next
+data
+results
+.env
+.env.*
+!.env.example

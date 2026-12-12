@@ -1,0 +1,142 @@
+/* Halaman Aturan deteksi. */
+
+.tactic-strip {
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.tactic-tile {
+  min-height: 60px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  background-color: var(--bg-recessed);
+  border: 0;
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+}
+
+.tactic-tile:hover {
+  background-color: var(--bg-surface-2);
+}
+
+.tactic-tile-active,
+.tactic-tile-active:hover {
+  background-color: var(--bg-surface-selected);
+  color: var(--text-primary);
+}
+
+.tactic-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.tactic-stat {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.tactic-tile-active .tactic-stat {
+  color: var(--accent-text);
+}
+
+.rules-filter-bar {
+  padding: 16px 20px;
+}
+
+.rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rule-disabled {
+  background-color: var(--bg-disabled);
+}
+
+.rule-disabled .rule-title {
+  color: var(--text-disabled);
+}
+
+.rule-main {
+  padding: 18px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rule-info {
+  flex: 1 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rule-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rule-id {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.rule-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+}
+
+.rule-fp-note {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.rule-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.rule-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.rule-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rule-yaml-drawer {
+  padding: 0 20px 18px;
+}
+
+@media (max-width: 680px) {
+
+  .rule-controls {
+    align-items: flex-start;
+    width: 100%;
+  }
+
+}

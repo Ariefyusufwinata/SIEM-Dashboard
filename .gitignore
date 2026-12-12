@@ -1,10 +1,19 @@
-node_modules/
+# Rahasia
 .env
 .env.*
 !.env.example
-src/config/.env
-src/config/.env.*
-!src/config/.env.example
+lab/**/.env.local
+
+# Data runtime (database SIEM dan state lab)
+src/data/
+lab/**/data/state.json
+lab/**/results
+
+# Dependensi dan hasil build
+node_modules/
+lab/**/node_modules
+lab/**/.next
+
+# File sistem operasi
 .DS_Store
 Thumbs.db
-src/data/

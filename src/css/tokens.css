@@ -1,0 +1,126 @@
+/* Token desain WARDEN: tema gelap dengan permukaan kaca.
+   Palet inti: latar #161E2F, kartu #242F49, garis #384358, aksen #FFA586,
+   kritis #B51A2B dan #541A2E, teks #F8FAFC dan #94A3B8.
+   #B51A2B hanya 2:1 terhadap kartu, jadi dipakai untuk isian (badge, batang, area grafik).
+   Untuk teks dan garis tipis bernuansa kritis dipakai versi terang #FF8A95 dan #E8454F
+   agar tetap terbaca (kontras 5,9:1 dan 3,4:1). */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #161e2f;
+  --card: #242f49;
+  --card-glass: rgba(36, 47, 73, 0.75);
+  --line-soft: #384358;
+  --brand: #ffa586;
+  --critical: #b51a2b;
+  --critical-deep: #541a2e;
+  --text: #f8fafc;
+  --text-2: #94a3b8;
+
+  --canvas: var(--bg);
+  --surface: var(--card);
+  --surface-sunken: #1c2539;
+  --surface-hover: #2c3854;
+  --line: var(--line-soft);
+  --line-strong: #4a5672;
+  --line-control: #6b7a94;
+  --ink: var(--text);
+  --ink-soft: var(--text-2);
+  --ink-faint: var(--text-2);
+
+  --accent: var(--brand);
+  --accent-hover: #ffb89e;
+  --accent-soft: rgba(255, 165, 134, 0.14);
+  --on-accent: var(--bg);
+  --focus-ring: 0 0 0 3px rgba(255, 165, 134, 0.55);
+
+  --sev-critical: #ff8a95;
+  --sev-critical-fill: var(--critical);
+  --sev-critical-line: #e8454f;
+  --sev-critical-soft: var(--critical-deep);
+  --sev-high: #ff7a59;
+  --sev-high-soft: rgba(255, 122, 89, 0.16);
+  --sev-medium: #e3b341;
+  --sev-medium-soft: rgba(227, 179, 65, 0.15);
+  --sev-low: var(--text-2);
+  --sev-low-soft: rgba(148, 163, 184, 0.14);
+
+  --ok: #7ccb98;
+  --ok-soft: rgba(124, 203, 152, 0.14);
+  --danger: #ff8a95;
+
+  --font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-data: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-kpi: 32px;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --radius-control: 10px;
+  --radius-panel: 16px;
+  --radius-pill: 999px;
+  --glass-blur: blur(12px);
+  --glass-border: 1px solid rgba(56, 67, 88, 0.8);
+  --shadow-overlay: 0 24px 48px rgba(5, 9, 20, 0.55);
+
+  --topbar-h: 60px;
+  --nav-w: 240px;
+  --nav-w-collapsed: 76px;
+  --detail-w: 440px;
+  --content-max: 1520px;
+  --shell-gap: 16px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+
+  /* Nama lama yang masih dipakai beberapa komponen */
+  --bg-canvas: var(--canvas);
+  --bg-recessed: var(--surface-sunken);
+  --bg-surface: var(--surface);
+  --bg-surface-1: var(--surface);
+  --bg-surface-2: var(--surface-sunken);
+  --bg-surface-hover: var(--surface-hover);
+  --bg-surface-selected: var(--accent-soft);
+  --bg-disabled: var(--surface-sunken);
+  --border-hairline: var(--line);
+  --border-subtle: var(--line);
+  --border-input: var(--line-control);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-soft);
+  --text-muted: var(--ink-faint);
+  --text-disabled: var(--ink-faint);
+  --accent-text: var(--accent);
+  --accent-fill: var(--accent);
+  --accent-on-fill: var(--on-accent);
+  --accent-focus: var(--accent);
+  --code-bg: var(--surface-sunken);
+  --code-text: var(--ink);
+  --ok-fill: var(--ok-soft);
+  --ok-text: var(--ok);
+  --error-panel-bg: var(--sev-critical-soft);
+  --error-panel-text: var(--text);
+  --overlay-scrim: rgba(10, 14, 24, 0.66);
+  --elevation-overlay: var(--shadow-overlay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+  }
+}

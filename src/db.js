@@ -75,6 +75,59 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
 
     CREATE INDEX IF NOT EXISTS idx_incidents_opened ON incidents(opened_utc DESC);
 
+    -- Event terstruktur dari aplikasi target (Activity Log) dan traffic (format Vercel Drains).
+    -- seq + prev_hash + hash membentuk rantai hash agar perubahan data dapat dideteksi.
+    CREATE TABLE IF NOT EXISTS events (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      ts_ms INTEGER NOT NULL,
+      ts_utc TEXT NOT NULL,
+      received_utc TEXT NOT NULL,
+      source TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      user_id TEXT,
+      username TEXT,
+      session_id TEXT,
+      client_ip TEXT,
+      user_agent TEXT,
+      device_id TEXT,
+      order_id TEXT,
+      amount REAL,
+      route TEXT,
+      method TEXT,
+      status_code INTEGER,
+      waf_action TEXT,
+      extra_json TEXT NOT NULL DEFAULT '{}',
+      prev_hash TEXT NOT NULL,
+      hash TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_events_type_ts ON events(event_type, ts_ms);
+    CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts_ms);
+    CREATE INDEX IF NOT EXISTS idx_events_user_ts ON events(username, ts_ms);
+    CREATE INDEX IF NOT EXISTS idx_events_ip_ts ON events(client_ip, ts_ms);
+    CREATE INDEX IF NOT EXISTS idx_events_device_ts ON events(device_id, ts_ms);
+
+    -- Jejak audit seluruh tindakan analis (siapa, kapan, apa), juga berantai hash.
+    CREATE TABLE IF NOT EXISTS audit_log (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts_utc TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target TEXT NOT NULL,
+      detail_json TEXT NOT NULL DEFAULT '{}',
+      prev_hash TEXT NOT NULL,
+      hash TEXT NOT NULL
+    );
+
+    -- Status aktif/nonaktif aturan deteksi yang diubah analis dari dashboard.
+    CREATE TABLE IF NOT EXISTS rule_state (
+      rule_id TEXT PRIMARY KEY,
+      enabled INTEGER NOT NULL,
+      updated_utc TEXT NOT NULL,
+      updated_by TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS discovered_containers (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -83,6 +136,13 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
       status TEXT NOT NULL,
       streaming TEXT NOT NULL,
       last_seen_utc TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS log_api_sources (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      url TEXT NOT NULL UNIQUE,
+      created_utc TEXT NOT NULL
     );
   `);
 

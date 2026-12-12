@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    user: "0:0"
+    # Berjalan sebagai user non-root "bun" sesuai Dockerfile (tidak lagi dipaksa root).
     env_file:
       - path: .env
         required: false
@@ -11,18 +11,19 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: ${PORT:-4200}
-      ENABLE_DOCKER_COLLECTOR: ${ENABLE_DOCKER_COLLECTOR:-auto}
+      SIEM_DB_PATH: /app/data/warden.db
+      # Collector Docker mati secara default. Jika diaktifkan, pakai docker-socket-proxy
+      # yang hanya mengizinkan endpoint baca, jangan memasang /var/run/docker.sock langsung.
+      ENABLE_DOCKER_COLLECTOR: ${ENABLE_DOCKER_COLLECTOR:-false}
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - warden_telemetry_data:/app/src/data
-    expose:
-      - "4200"
+      - warden_telemetry_data:/app/data
     ports:
       - "${PORT:-4200}:4200"
     tmpfs:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    read_only: true
     restart: unless-stopped
 
 volumes:

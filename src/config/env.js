@@ -64,11 +64,11 @@ export function buildPublicRuntimeConfig(env = loadAppEnv()) {
     Number.isFinite(parsedInterval) && parsedInterval >= 500 ? parsedInterval : 2500;
 
   return {
-    appName: String(env.PUBLIC_APP_NAME || '').trim() || '[WARDEN]',
+    appName: String(env.PUBLIC_APP_NAME || '').trim() || 'WARDEN',
     environment: String(env.PUBLIC_ENVIRONMENT || '').trim() || 'development',
     defaultTheme: rawTheme,
     liveTailIntervalMs,
-    retentionWindow: String(env.PUBLIC_RETENTION_WINDOW || '').trim() || '12h',
+    retentionWindow: String(env.PUBLIC_RETENTION_WINDOW || '').trim() || '30 hari',
     upstreamConfigured: Boolean(String(env.SIEM_UPSTREAM_API_URL || '').trim())
   };
 }
@@ -79,7 +79,7 @@ export function buildSecurityHeaders(env = loadAppEnv(), extraHeaders = {}) {
   if (flag.toLowerCase() !== 'false') {
     headers.set(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     );
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('X-Frame-Options', 'DENY');

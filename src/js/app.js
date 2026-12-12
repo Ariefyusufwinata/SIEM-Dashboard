@@ -471,7 +471,7 @@
 
   function parseRouteFromHash() {
     var raw = (window.location.hash || '#triage').replace(/^#\/?/, '').trim();
-    if (raw === 'logs' || raw === 'rules' || raw === 'incidents' || raw === 'triage') {
+    if (raw === 'logs' || raw === 'external-logs' || raw === 'rules' || raw === 'incidents' || raw === 'triage') {
       return raw;
     }
     return 'triage';
@@ -490,6 +490,7 @@
     var titles = {
       triage: 'Peringatan Keamanan // WARDEN SIEM',
       logs: 'Catatan Aktivitas // WARDEN SIEM',
+      'external-logs': 'Log API Eksternal // WARDEN SIEM',
       rules: 'Aturan Deteksi // WARDEN SIEM',
       incidents: 'Kasus Insiden // WARDEN SIEM'
     };
@@ -2144,6 +2145,8 @@
         mountTriageScaffold(main);
       } else if (state.route === 'logs') {
         mountLogsScaffold(main);
+      } else if (state.route === 'external-logs') {
+        mountExternalLogsScaffold(main);
       } else if (state.route === 'rules') {
         mountRulesScaffold(main);
       } else if (state.route === 'incidents') {

@@ -1,7 +1,7 @@
 import { existsSync } from 'fs';
 
 function stripDockerFrameHeaders(chunk) {
-  // Docker multiplexed stream frames have an 8-byte header: [streamType, 0, 0, 0, size(4 bytes BE)]
+  // Frame stream Docker diawali header 8 byte: [jenis stream, 0, 0, 0, ukuran 4 byte big-endian]
   const lines = [];
   let offset = 0;
 
@@ -39,18 +39,21 @@ function inferSeverityFromLine(line) {
   if (/(fatal|panic|critical|segfault|sql injection|union select|bruteforce|brute_force)/i.test(lower)) {
     return 'critical';
   }
-  if (/(error|err\b|exception|failed|unauthorized|401\b|403\b|500\b|502\b|503\b)/i.test(lower)) {
+  // Kode status HTTP hanya dihitung jika berdiri sendiri (bukan bagian angka seperti 0.500 s)
+  if (/(error|\berr\b|exception|failed|unauthorized|(?<![\d.])(401|403|500|502|503)(?![\d.]))/i.test(lower)) {
     return 'high';
   }
-  if (/(warn|warning|timeout|retry|404\b|429\b)/i.test(lower)) {
+  if (/(warn|warning|timeout|retry|(?<![\d.])(404|429)(?![\d.]))/i.test(lower)) {
     return 'medium';
   }
   return 'low';
 }
 
 function extractSourceIpFromLine(line) {
-  const match = line.match(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/);
-  return match ? match[1] : '127.0.0.1';
+  // Hanya ambil IP yang valid (setiap oktet 0-255) dan tidak menempel pada angka versi.
+  const re = /(?<![\d.])((?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3})(?![\d.])/g;
+  const match = re.exec(line);
+  return match ? match[1] : 'unknown';
 }
 
 export function startDockerLogCollector(telemetryStore, options = {}) {
@@ -115,7 +118,7 @@ export function startDockerLogCollector(telemetryStore, options = {}) {
         }
       }
     } catch {
-      // Container stopped or socket closed
+      // Container berhenti atau socket ditutup
     } finally {
       activeStreams.delete(containerId);
     }
@@ -154,7 +157,7 @@ export function startDockerLogCollector(telemetryStore, options = {}) {
         telemetryStore.upsertDiscoveredContainers(nextList);
       }
     } catch {
-      // Ignore transient socket errors
+      // Error socket sesaat, coba lagi di putaran berikutnya
     }
   }
 

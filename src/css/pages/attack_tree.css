@@ -1,0 +1,242 @@
+/* Diagram attack tree. */
+
+.attack-tree-box {
+  display: grid;
+  gap: 14px;
+}
+
+.tree-goal-banner {
+  background-color: var(--bg-surface-2);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 6px;
+}
+
+.tree-goal-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tree-goal-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  letter-spacing: 0.04em;
+}
+
+.tree-goal-text {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.attack-tree-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.tree-node {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.tree-node-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.tree-node-rail::after {
+  content: '';
+  width: 2px;
+  flex: 1;
+  background-color: var(--border-input);
+  margin-top: 6px;
+}
+
+.tree-node:last-child .tree-node-rail::after {
+  display: none;
+}
+
+.tree-node-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: var(--accent-fill);
+  color: var(--accent-on-fill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.tree-node-card {
+  background-color: var(--bg-recessed);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.tree-node-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tree-rel-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: var(--bg-surface-2);
+  color: var(--text-secondary);
+}
+
+.tree-node-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.tree-node-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.tree-node-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding-top: 4px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.attack-tree-modal {
+  max-width: 1200px;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+#attack-tree-modal-backdrop {
+  background-color: var(--overlay-scrim);
+}
+
+.tree-modal-body {
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+}
+
+.tree-corr-note {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.tree-node-matched .tree-node-card {
+  background-color: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(255, 165, 134, 0.4);
+}
+
+.attack-tree-modal .panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.schneier-tree-wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.schneier-tree-scroll {
+  background-color: var(--bg);
+  border-radius: var(--radius-control);
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+}
+
+.schneier-svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.stree-line {
+  stroke: var(--line-control);
+  stroke-width: 1.5;
+}
+
+.stree-and-arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.stree-and-label {
+  fill: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-ui);
+}
+
+.stree-box {
+  stroke-width: 1.5;
+}
+
+.stree-box-kritis {
+  fill: var(--critical);
+  stroke: var(--sev-critical);
+}
+
+.stree-box-sedang {
+  fill: var(--critical-deep);
+  stroke: var(--accent);
+}
+
+.stree-box-rendah {
+  fill: var(--card);
+  stroke: var(--line-control);
+}
+
+.stree-label {
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+}
+
+.stree-label-tree {
+  fill: var(--text);
+}
+
+.stree-legend text {
+  fill: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+}

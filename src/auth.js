@@ -49,9 +49,27 @@ export function decryptDashboardUsers(encryptedPayload, secret) {
   return map;
 }
 
+// Kata sandi disimpan sebagai hash argon2id (Bun.password). Kata sandi teks biasa dari versi
+// lama tetap diterima agar .env lama tidak langsung rusak, tetapi sebaiknya dibuat ulang.
+export function hashPassword(plain) {
+  return Bun.password.hashSync(String(plain), { algorithm: 'argon2id' });
+}
+
+export function isHashedPassword(stored) {
+  return /^\$argon2(id|i|d)\$/.test(String(stored || '')) || /^\$2[aby]\$/.test(String(stored || ''));
+}
+
 export function verifyPassword(inputPassword, storedPassword) {
+  const stored = String(storedPassword || '');
+  if (isHashedPassword(stored)) {
+    try {
+      return Bun.password.verifySync(String(inputPassword || ''), stored);
+    } catch {
+      return false;
+    }
+  }
   const a = createHash('sha256').update(String(inputPassword || ''), 'utf8').digest();
-  const b = createHash('sha256').update(String(storedPassword || ''), 'utf8').digest();
+  const b = createHash('sha256').update(stored, 'utf8').digest();
   return timingSafeEqual(a, b);
 }
 
@@ -116,7 +134,7 @@ if (import.meta.main) {
   }
   const [username, password, role = 'SOC Admin'] = args;
   const key = String(Bun.env.DASHBOARD_AUTH_KEY || '').trim() || randomBytes(24).toString('hex');
-  const encrypted = encryptDashboardUsers([{ username, password, role }], key);
+  const encrypted = encryptDashboardUsers([{ username, password: hashPassword(password), role }], key);
   console.log('DASHBOARD_AUTH_KEY=' + key);
   console.log('DASHBOARD_USERS_ENCRYPTED=' + encrypted);
 }

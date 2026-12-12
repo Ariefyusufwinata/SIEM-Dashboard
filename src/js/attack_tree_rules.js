@@ -7,6 +7,15 @@
    * penjelasan bahasa awam, ID MITRE ATT&CK, dan tingkat keparahannya.
    */
   var RULE_NODES = {
+    Z01: { ruleId: 'Z01', stage: 'Monetisasi Akun', relation: 'OR', plainTitle: 'Satu akun premium dipakai bersama dari banyak IP/perangkat', plainDetail: 'Akun yang sama login dari 3 atau lebih IP atau perangkat berbeda dalam 30 menit.', mitreTactic: 'Defense Evasion', mitreTechniqueId: 'T1078', severity: 'high', thresholdText: '>= 3 IP/perangkat dalam 30 menit' },
+    Z02: { ruleId: 'Z02', stage: 'Pencurian Akun', relation: 'OR', plainTitle: 'Credential stuffing memakai daftar kata sandi bocoran', plainDetail: 'Banyak akun berbeda dicoba dari banyak IP, masing-masing hanya 1 sampai 3 kali.', mitreTactic: 'Credential Access', mitreTechniqueId: 'T1110.004', severity: 'critical', thresholdText: '>= 20 akun dari >= 5 IP dalam 10 menit' },
+    Z03: { ruleId: 'Z03', stage: 'Pencurian Akun', relation: 'OR', plainTitle: 'Brute force ke satu akun atau dari satu IP', plainDetail: 'Login gagal berulang ke akun yang sama (dari IP mana pun) atau dari IP yang sama.', mitreTactic: 'Credential Access', mitreTechniqueId: 'T1110.001', severity: 'high', thresholdText: '>= 8 gagal per akun atau >= 10 per IP dalam 10 menit' },
+    Z04: { ruleId: 'Z04', stage: 'Ambil Alih Akun', relation: 'AND', plainTitle: 'Login berhasil setelah banyak gagal, lalu kredensial diganti', plainDetail: 'Penyerang berhasil menebak kata sandi lalu menggantinya agar pemilik asli terkunci.', mitreTactic: 'Persistence', mitreTechniqueId: 'T1098', severity: 'critical', thresholdText: '>= 5 gagal sebelum login, ganti kredensial <= 60 menit' },
+    Z05: { ruleId: 'Z05', stage: 'Monetisasi Akun', relation: 'OR', plainTitle: 'Penyalahgunaan klaim refund atau garansi', plainDetail: 'Klaim berulang, satu perangkat dipakai banyak akun, atau klaim tak lama setelah kredensial diganti.', mitreTactic: 'Impact', mitreTechniqueId: 'T1657', severity: 'high', thresholdText: '>= 3 klaim per akun dalam 30 hari' },
+    Z06: { ruleId: 'Z06', stage: 'Eksploitasi Celah', relation: 'OR', plainTitle: 'Probe dan eksploitasi aplikasi Next.js', plainDetail: 'Header bypass middleware, probe Server Action, pola injeksi, atau pemindaian endpoint API.', mitreTactic: 'Initial Access', mitreTechniqueId: 'T1190', severity: 'high', thresholdText: '>= 1 pola eksploitasi atau >= 20 respons 404' },
+    Z07: { ruleId: 'Z07', stage: 'Gangguan Layanan', relation: 'OR', plainTitle: 'Lonjakan traffic yang dikorelasikan dengan aktivitas akun', plainDetail: 'Membedakan lonjakan bot terkonsentrasi dari lonjakan pengguna sah yang tersebar.', mitreTactic: 'Impact', mitreTechniqueId: 'T1499.002', severity: 'high', thresholdText: '>= 150 req/menit dan >= 3x rata-rata' },
+    Z08: { ruleId: 'Z08', stage: 'Mengintip Data', relation: 'OR', plainTitle: 'Enumerasi pesanan milik pelanggan lain (IDOR)', plainDetail: 'Satu akun mencoba membuka banyak ID pesanan yang bukan miliknya.', mitreTactic: 'Collection', mitreTechniqueId: 'T1530', severity: 'high', thresholdText: '>= 10 pesanan ditolak dalam 2 menit' },
+    'DB-AUTH': { ruleId: 'DB-AUTH', stage: 'Pencurian Akun', relation: 'OR', plainTitle: 'Brute force ke database dari log mentah', plainDetail: 'Database mencatat banyak login gagal. Bisa berarti port database terbuka ke internet.', mitreTactic: 'Credential Access', mitreTechniqueId: 'T1110', severity: 'high', thresholdText: '>= 5 gagal dalam 10 menit' },
     'RUL-101': {
       ruleId: 'RUL-101',
       stage: 'Pencurian Akun',
@@ -307,6 +316,52 @@
   };
 
   var TREE_TEMPLATES = [
+    {
+      id: 'ZP-ACCOUNT',
+      category: 'application',
+      title: 'ZenPrimax: Pengambilalihan dan Penyalahgunaan Akun Pelanggan',
+      goal: 'Menguasai akun pelanggan lalu mengambil keuntungan (berbagi akun premium atau klaim refund/garansi palsu).',
+      ruleChain: ['Z02', 'Z03', 'Z04', 'Z01', 'Z05'],
+      hierarchy: {
+        label: 'Untung dari Akun Pelanggan',
+        gate: 'OR',
+        children: [
+          {
+            label: 'Ambil Alih Akun',
+            gate: 'AND',
+            children: [
+              { label: 'Tebak Kata Sandi', gate: 'OR', children: [{ label: 'Credential Stuffing', ruleId: 'Z02' }, { label: 'Brute Force', ruleId: 'Z03' }] },
+              { label: 'Login & Ganti Kredensial', ruleId: 'Z04' }
+            ]
+          },
+          {
+            label: 'Monetisasi',
+            gate: 'OR',
+            children: [
+              { label: 'Account Sharing', ruleId: 'Z01' },
+              { label: 'Klaim Refund/Garansi', ruleId: 'Z05' }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      id: 'ZP-APP',
+      category: 'application',
+      title: 'ZenPrimax: Serangan Aplikasi Next.js dan Ketersediaan Layanan',
+      goal: 'Mencari celah aplikasi, mengintip data pelanggan lain, atau membuat layanan lambat dan mati.',
+      ruleChain: ['Z06', 'Z08', 'Z07', 'DB-AUTH'],
+      hierarchy: {
+        label: 'Ganggu atau Bobol Aplikasi',
+        gate: 'OR',
+        children: [
+          { label: 'Probe/Eksploitasi Next.js', ruleId: 'Z06' },
+          { label: 'Intip Pesanan Orang Lain', ruleId: 'Z08' },
+          { label: 'Banjiri Traffic', ruleId: 'Z07' },
+          { label: 'Bobol Database', ruleId: 'DB-AUTH' }
+        ]
+      }
+    },
     {
       id: 'INC-310',
       category: 'incident',

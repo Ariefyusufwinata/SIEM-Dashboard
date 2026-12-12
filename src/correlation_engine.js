@@ -1,13 +1,29 @@
 const AUTH_FAIL_WINDOW_MS = 120_000;
 const BRUTE_FORCE_THRESHOLD = 5;
 
-export function createCorrelationEngine() {
+const DB_AUTH_THRESHOLD = 5;
+const DB_AUTH_WINDOW_MS = 600_000;
+const MAX_TRACKED_KEYS = 5000;
+const DB_AUTH_FAIL_RE =
+  /(password authentication failed for user|role "[^"]+" does not exist|no PostgreSQL user name specified|Access denied for user|authentication failed)/i;
+
+export function createCorrelationEngine(isEnabled = () => true) {
   // Map<sourceIp, { timestamps: number[], usernames: Set<string> }>
   const authFailWindows = new Map();
+  // Map<containerHost, number[]> untuk login gagal di log mentah database
+  const dbAuthWindows = new Map();
+
+  function boundMap(map) {
+    if (map.size > MAX_TRACKED_KEYS) {
+      const firstKey = map.keys().next().value;
+      map.delete(firstKey);
+    }
+  }
 
   function trackAuthFailure(ip, username, nowMs) {
     if (!authFailWindows.has(ip)) {
       authFailWindows.set(ip, { timestamps: [], usernames: new Set() });
+      boundMap(authFailWindows);
     }
     const entry = authFailWindows.get(ip);
     const cutoff = nowMs - AUTH_FAIL_WINDOW_MS;
@@ -40,15 +56,19 @@ export function createCorrelationEngine() {
       Number(rawInput.status) === 401 ||
       Number(rawInput.status) === 429;
 
-    // 1. Brute Force / Password Spray detection (RUL-109 / RUL-101)
+    // 1. Brute force atau password spray (RUL-109 / RUL-101)
     let bruteForceTriggered = action === 'BRUTE_FORCE_BLOCKED';
-    if (isAuthFail) {
+    if (isAuthFail && (isEnabled('RUL-109') || isEnabled('RUL-101'))) {
       const stats = trackAuthFailure(log.sourceIp, rawInput.username, nowMs);
       if (stats.count >= BRUTE_FORCE_THRESHOLD || (stats.distinctUsers >= 3 && stats.count >= 4)) {
         bruteForceTriggered = true;
       }
+      const isSprayCandidate = stats.distinctUsers >= 3;
+      if (bruteForceTriggered && !isEnabled(isSprayCandidate ? 'RUL-101' : 'RUL-109')) {
+        bruteForceTriggered = false;
+      }
       if (bruteForceTriggered) {
-        const isSpray = stats.distinctUsers >= 3;
+        const isSpray = isSprayCandidate;
         generatedAlerts.push({
           ruleId: isSpray ? 'RUL-101' : 'RUL-109',
           title: isSpray
@@ -82,8 +102,8 @@ export function createCorrelationEngine() {
       }
     }
 
-    // 2. VPN / Proxy / Tor Login detection (RUL-125)
-    if (isVpn) {
+    // 2. Login lewat VPN, proxy, atau Tor (RUL-125)
+    if (isVpn && isEnabled('RUL-125')) {
       const provider = String(rawInput.vpnProvider || 'VPN / Proxy Anonim');
       generatedAlerts.push({
         ruleId: 'RUL-125',
@@ -112,8 +132,8 @@ export function createCorrelationEngine() {
       });
     }
 
-    // 3. Web Injection pattern in generic container logs (RUL-110)
-    if (/(\bunion\s+select\b|'\s*or\s*1=1|;\s*cat\s+\/etc\/passwd)/i.test(textBlob)) {
+    // 3. Pola injeksi web di log container (RUL-110)
+    if (isEnabled('RUL-110') && /(\bunion\s+select\b|'\s*or\s*1=1|;\s*cat\s+\/etc\/passwd)/i.test(textBlob)) {
       generatedAlerts.push({
         ruleId: 'RUL-110',
         title: `Indikasi SQL/Command Injection pada ${log.host} dari ${log.sourceIp}`,
@@ -135,9 +155,50 @@ export function createCorrelationEngine() {
       });
     }
 
-    // 4. Docker container TLS/ACME or critical/high service errors (SYS-TLS / SYS-ERR)
-    if (generatedAlerts.length === 0 && log.facility === 'docker') {
-      if (/(acme|certificate|tls|ssl)/i.test(textBlob) && /(unable|error|failed|cannot)/i.test(textBlob)) {
+    // 4. Brute force ke database dari log mentah container (DB-AUTH)
+    const dbAuthMatched = log.facility === 'docker' && DB_AUTH_FAIL_RE.test(textBlob);
+    if (dbAuthMatched && isEnabled('DB-AUTH')) {
+      const key = log.host;
+      if (!dbAuthWindows.has(key)) {
+        dbAuthWindows.set(key, []);
+        boundMap(dbAuthWindows);
+      }
+      const list = dbAuthWindows.get(key).filter((t) => t >= nowMs - DB_AUTH_WINDOW_MS);
+      list.push(nowMs);
+      dbAuthWindows.set(key, list);
+      const userMatch = textBlob.match(/(?:user|role) "([^"]+)"/i);
+      if (list.length >= DB_AUTH_THRESHOLD) {
+        generatedAlerts.push({
+          ruleId: 'DB-AUTH',
+          title: `Brute force ke database ${log.host}: ${list.length} login gagal dalam 10 menit`,
+          severity: 'high',
+          mitreTactic: 'Credential Access',
+          mitreTechniqueId: 'T1110',
+          mitreTechniqueName: 'Brute Force',
+          affectedHost: log.host,
+          sourceIp: log.sourceIp,
+          destinationIp: log.destinationIp,
+          destinationPort: 5432,
+          protocol: 'DB',
+          eventCount: list.length,
+          firstSeenUtc: nowIso,
+          lastSeenUtc: nowIso,
+          processName: `docker/${log.host}`,
+          dedupeKey: `db-auth-${log.host}`,
+          rawPayload: JSON.stringify({
+            correlatedFromLogId: log.id,
+            targetUser: userMatch ? userMatch[1] : null,
+            attemptsInWindow: list.length,
+            note: 'IP penyerang tidak tercatat di log database. Aktifkan log_connections atau cek apakah port database terbuka ke internet.',
+            summary: log.summary
+          })
+        });
+      }
+    }
+
+    // 5. Error TLS/ACME atau error layanan di container (SYS-TLS / SYS-ERR)
+    if (generatedAlerts.length === 0 && !dbAuthMatched && log.facility === 'docker') {
+      if (isEnabled('SYS-TLS') && /(acme|certificate|tls|ssl)/i.test(textBlob) && /(unable|error|failed|cannot)/i.test(textBlob)) {
         generatedAlerts.push({
           ruleId: 'SYS-TLS',
           title: `Gangguan sertifikat TLS / ACME pada ${log.host}`,
@@ -157,11 +218,11 @@ export function createCorrelationEngine() {
           dedupeKey: `sys-tls-${log.host}`,
           rawPayload: JSON.stringify({ correlatedFromLogId: log.id, summary: log.summary })
         });
-      } else if (log.severity === 'critical' || log.severity === 'high') {
+      } else if (isEnabled('SYS-ERR') && (log.severity === 'critical' || log.severity === 'high')) {
         generatedAlerts.push({
           ruleId: 'SYS-ERR',
           title: `Error layanan terdeteksi pada container ${log.host}`,
-          severity: log.severity,
+          severity: 'medium',
           mitreTactic: 'Impact',
           mitreTechniqueId: 'T1499',
           mitreTechniqueName: 'Endpoint Denial of Service',
