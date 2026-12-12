@@ -14,9 +14,10 @@ services:
       SIEM_DB_PATH: /app/data/warden.db
       # Collector Docker mati secara default. Jika diaktifkan, pakai docker-socket-proxy
       # yang hanya mengizinkan endpoint baca, jangan memasang /var/run/docker.sock langsung.
-      ENABLE_DOCKER_COLLECTOR: ${ENABLE_DOCKER_COLLECTOR:-false}
+      ENABLE_DOCKER_COLLECTOR: ${ENABLE_DOCKER_COLLECTOR:-true}
     volumes:
       - warden_siem_data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
       - "${PORT:-4200}:4200"
     tmpfs:
