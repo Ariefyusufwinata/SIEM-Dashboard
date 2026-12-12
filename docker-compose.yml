@@ -26,5 +26,30 @@ services:
     read_only: true
     restart: unless-stopped
 
+  # Opsional: jalankan bersama aplikasi lab dengan `docker compose --profile lab up -d --build`
+  zenprimax-lab:
+    profiles: ["lab"]
+    build:
+      context: ./lab/zenprimax-lab
+    environment:
+      SIEM_URL: http://warden-siem:4200
+      SIEM_INGEST_API_KEY: ${LAB_INGEST_KEY:-${SIEM_INGEST_API_KEY:-}}
+      RESPONSE_WEBHOOK_SECRET: ${LAB_WEBHOOK_SECRET:-${RESPONSE_WEBHOOK_SECRET:-}}
+      LAB_ADMIN_TOKEN: ${LAB_ADMIN_TOKEN:-}
+      SIEM_TOKEN: ${LAB_CONSOLE_TOKEN:-${CONSOLE_ACCESS_TOKEN:-}}
+      LAB_SELF_URL: http://127.0.0.1:3000
+      TRUST_PROXY: "true"
+      LAB_DATA_FILE: /app/data/state.json
+    volumes:
+      - zenprimax_lab_data:/app/data
+    ports:
+      - "3000:3000"
+    depends_on:
+      - warden-siem
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
 volumes:
   warden_telemetry_data:
+  zenprimax_lab_data:
