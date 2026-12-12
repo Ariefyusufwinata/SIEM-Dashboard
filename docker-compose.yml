@@ -23,7 +23,6 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    read_only: true
     restart: unless-stopped
     networks:
       - dokploy-network
