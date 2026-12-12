@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    user: "0:0"
     # Berjalan sebagai user non-root "bun" sesuai Dockerfile (tidak lagi dipaksa root).
     env_file:
       - path: .env
