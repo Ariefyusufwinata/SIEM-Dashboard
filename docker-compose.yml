@@ -25,6 +25,8 @@ services:
       - no-new-privileges:true
     read_only: true
     restart: unless-stopped
+    networks:
+      - dokploy-network
 
   # Opsional: jalankan bersama aplikasi lab dengan `docker compose --profile lab up -d --build`
   zenprimax-lab:
@@ -53,3 +55,7 @@ services:
 volumes:
   warden_telemetry_data:
   zenprimax_lab_data:
+
+networks:
+  dokploy-network:
+    external: true
