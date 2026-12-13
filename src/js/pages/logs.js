@@ -213,12 +213,112 @@ function mountLogsScaffold(main) {
   updateLogsDynamic();
 }
 
+async function extractTextFromPdf(arrayBuffer) {
+  var bytes = new Uint8Array(arrayBuffer);
+  var raw = new TextDecoder('latin1').decode(bytes);
+  var chunks = [raw];
+
+  if (typeof DecompressionStream === 'function') {
+    var streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    var match;
+    while ((match = streamRe.exec(raw)) !== null) {
+      var body = match[1];
+      var buf = new Uint8Array(body.length);
+      for (var i = 0; i < body.length; i++) buf[i] = body.charCodeAt(i) & 0xff;
+      try {
+        var ds = new DecompressionStream('deflate');
+        var writer = ds.writable.getWriter();
+        writer.write(buf);
+        writer.close();
+        var decompressed = await new Response(ds.readable).text();
+        chunks.push(decompressed);
+      } catch (_e) {
+        // Abaikan stream yang bukan deflate
+      }
+    }
+  }
+
+  var lines = [];
+  chunks.forEach(function (chunk) {
+    var tjRe = /\(([^()]*)\)\s*Tj/g;
+    var m;
+    while ((m = tjRe.exec(chunk)) !== null) {
+      var txt = m[1].replace(/\\([()\\])/g, '$1').trim();
+      if (txt) lines.push(txt);
+    }
+    var arrRe = /\[([^\]]+)\]\s*TJ/g;
+    while ((m = arrRe.exec(chunk)) !== null) {
+      var parts = [];
+      var innerRe = /\(([^()]*)\)/g;
+      var im;
+      while ((im = innerRe.exec(m[1])) !== null) {
+        parts.push(im[1].replace(/\\([()\\])/g, '$1'));
+      }
+      var joined = parts.join('').trim();
+      if (joined) lines.push(joined);
+    }
+  });
+
+  return lines.join('\n');
+}
+
+function parseVercelPdfText(text, fileName) {
+  var logs = [];
+  var logRe = /(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+\d{1,2}\s+(\d{2}:\d{2}:\d{2})(?:\s*\.\d+)?\s+(\d{3})\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+([^\s\n]+)/gi;
+  var m;
+  var idx = 1;
+  while ((m = logRe.exec(text)) !== null) {
+    var status = Number(m[2]);
+    var method = m[3].toUpperCase();
+    var target = m[4];
+    var lvl = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
+    logs.push({
+      id: 'PDF-' + idx++,
+      timestamp: new Date().toISOString(),
+      service: target.split('/')[0] || fileName,
+      level: lvl,
+      statusCode: status,
+      message: method + ' ' + target,
+      isAnomaly: status >= 500
+    });
+  }
+  if (logs.length > 0) return logs;
+
+  var rawLines = text
+    .split(/\r?\n/)
+    .map(function (l) {
+      return l.trim();
+    })
+    .filter(function (l) {
+      return l.length > 2;
+    });
+  return rawLines.slice(0, 500).map(function (line, i) {
+    var isErr = /denied|error|fail|ddos|mitigation|404|500|504/i.test(line);
+    var isWarn = !isErr && /warn|challenged|rate limited|\/\.env/i.test(line);
+    return {
+      id: 'PDF-' + (i + 1),
+      timestamp: new Date().toISOString(),
+      service: fileName,
+      level: isErr ? 'error' : isWarn ? 'warn' : 'info',
+      message: line,
+      isAnomaly: isErr
+    };
+  });
+}
+
 async function importExternalLogFile(file) {
   var ext = state.externalLogs;
   ext.error = '';
   try {
-    var text = await file.text();
     var parsedLogs = [];
+    if (String(file.name || '').toLowerCase().endsWith('.pdf')) {
+      var pdfText = await extractTextFromPdf(await file.arrayBuffer());
+      if (!pdfText.trim()) {
+        throw new Error('Teks tidak dapat diekstrak dari PDF ini.');
+      }
+      parsedLogs = parseVercelPdfText(pdfText, file.name);
+    } else {
+      var text = await file.text();
     var trimmed = text.trim();
     if (!trimmed) {
       throw new Error('File kosong.');
@@ -259,6 +359,7 @@ async function importExternalLogFile(file) {
           message: line
         };
       });
+    }
     }
 
     parsedLogs = parsedLogs.map(normalizeExternalLogItem);
@@ -784,12 +885,112 @@ async function loadExternalLogSources() {
   }
 }
 
+async function extractTextFromPdf(arrayBuffer) {
+  var bytes = new Uint8Array(arrayBuffer);
+  var raw = new TextDecoder('latin1').decode(bytes);
+  var chunks = [raw];
+
+  if (typeof DecompressionStream === 'function') {
+    var streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    var match;
+    while ((match = streamRe.exec(raw)) !== null) {
+      var body = match[1];
+      var buf = new Uint8Array(body.length);
+      for (var i = 0; i < body.length; i++) buf[i] = body.charCodeAt(i) & 0xff;
+      try {
+        var ds = new DecompressionStream('deflate');
+        var writer = ds.writable.getWriter();
+        writer.write(buf);
+        writer.close();
+        var decompressed = await new Response(ds.readable).text();
+        chunks.push(decompressed);
+      } catch (_e) {
+        // Abaikan stream yang bukan deflate
+      }
+    }
+  }
+
+  var lines = [];
+  chunks.forEach(function (chunk) {
+    var tjRe = /\(([^()]*)\)\s*Tj/g;
+    var m;
+    while ((m = tjRe.exec(chunk)) !== null) {
+      var txt = m[1].replace(/\\([()\\])/g, '$1').trim();
+      if (txt) lines.push(txt);
+    }
+    var arrRe = /\[([^\]]+)\]\s*TJ/g;
+    while ((m = arrRe.exec(chunk)) !== null) {
+      var parts = [];
+      var innerRe = /\(([^()]*)\)/g;
+      var im;
+      while ((im = innerRe.exec(m[1])) !== null) {
+        parts.push(im[1].replace(/\\([()\\])/g, '$1'));
+      }
+      var joined = parts.join('').trim();
+      if (joined) lines.push(joined);
+    }
+  });
+
+  return lines.join('\n');
+}
+
+function parseVercelPdfText(text, fileName) {
+  var logs = [];
+  var logRe = /(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+\d{1,2}\s+(\d{2}:\d{2}:\d{2})(?:\s*\.\d+)?\s+(\d{3})\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+([^\s\n]+)/gi;
+  var m;
+  var idx = 1;
+  while ((m = logRe.exec(text)) !== null) {
+    var status = Number(m[2]);
+    var method = m[3].toUpperCase();
+    var target = m[4];
+    var lvl = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
+    logs.push({
+      id: 'PDF-' + idx++,
+      timestamp: new Date().toISOString(),
+      service: target.split('/')[0] || fileName,
+      level: lvl,
+      statusCode: status,
+      message: method + ' ' + target,
+      isAnomaly: status >= 500
+    });
+  }
+  if (logs.length > 0) return logs;
+
+  var rawLines = text
+    .split(/\r?\n/)
+    .map(function (l) {
+      return l.trim();
+    })
+    .filter(function (l) {
+      return l.length > 2;
+    });
+  return rawLines.slice(0, 500).map(function (line, i) {
+    var isErr = /denied|error|fail|ddos|mitigation|404|500|504/i.test(line);
+    var isWarn = !isErr && /warn|challenged|rate limited|\/\.env/i.test(line);
+    return {
+      id: 'PDF-' + (i + 1),
+      timestamp: new Date().toISOString(),
+      service: fileName,
+      level: isErr ? 'error' : isWarn ? 'warn' : 'info',
+      message: line,
+      isAnomaly: isErr
+    };
+  });
+}
+
 async function importExternalLogFile(file) {
   var ext = state.externalLogs;
   ext.error = '';
   try {
-    var text = await file.text();
     var parsedLogs = [];
+    if (String(file.name || '').toLowerCase().endsWith('.pdf')) {
+      var pdfText = await extractTextFromPdf(await file.arrayBuffer());
+      if (!pdfText.trim()) {
+        throw new Error('Teks tidak dapat diekstrak dari PDF ini.');
+      }
+      parsedLogs = parseVercelPdfText(pdfText, file.name);
+    } else {
+      var text = await file.text();
     var trimmed = text.trim();
     if (!trimmed) {
       throw new Error('File kosong.');
@@ -830,6 +1031,7 @@ async function importExternalLogFile(file) {
           message: line
         };
       });
+    }
     }
 
     parsedLogs = parsedLogs.map(normalizeExternalLogItem);
@@ -912,12 +1114,112 @@ async function deleteExternalLogSource(id) {
   }
 }
 
+async function extractTextFromPdf(arrayBuffer) {
+  var bytes = new Uint8Array(arrayBuffer);
+  var raw = new TextDecoder('latin1').decode(bytes);
+  var chunks = [raw];
+
+  if (typeof DecompressionStream === 'function') {
+    var streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    var match;
+    while ((match = streamRe.exec(raw)) !== null) {
+      var body = match[1];
+      var buf = new Uint8Array(body.length);
+      for (var i = 0; i < body.length; i++) buf[i] = body.charCodeAt(i) & 0xff;
+      try {
+        var ds = new DecompressionStream('deflate');
+        var writer = ds.writable.getWriter();
+        writer.write(buf);
+        writer.close();
+        var decompressed = await new Response(ds.readable).text();
+        chunks.push(decompressed);
+      } catch (_e) {
+        // Abaikan stream yang bukan deflate
+      }
+    }
+  }
+
+  var lines = [];
+  chunks.forEach(function (chunk) {
+    var tjRe = /\(([^()]*)\)\s*Tj/g;
+    var m;
+    while ((m = tjRe.exec(chunk)) !== null) {
+      var txt = m[1].replace(/\\([()\\])/g, '$1').trim();
+      if (txt) lines.push(txt);
+    }
+    var arrRe = /\[([^\]]+)\]\s*TJ/g;
+    while ((m = arrRe.exec(chunk)) !== null) {
+      var parts = [];
+      var innerRe = /\(([^()]*)\)/g;
+      var im;
+      while ((im = innerRe.exec(m[1])) !== null) {
+        parts.push(im[1].replace(/\\([()\\])/g, '$1'));
+      }
+      var joined = parts.join('').trim();
+      if (joined) lines.push(joined);
+    }
+  });
+
+  return lines.join('\n');
+}
+
+function parseVercelPdfText(text, fileName) {
+  var logs = [];
+  var logRe = /(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+\d{1,2}\s+(\d{2}:\d{2}:\d{2})(?:\s*\.\d+)?\s+(\d{3})\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+([^\s\n]+)/gi;
+  var m;
+  var idx = 1;
+  while ((m = logRe.exec(text)) !== null) {
+    var status = Number(m[2]);
+    var method = m[3].toUpperCase();
+    var target = m[4];
+    var lvl = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
+    logs.push({
+      id: 'PDF-' + idx++,
+      timestamp: new Date().toISOString(),
+      service: target.split('/')[0] || fileName,
+      level: lvl,
+      statusCode: status,
+      message: method + ' ' + target,
+      isAnomaly: status >= 500
+    });
+  }
+  if (logs.length > 0) return logs;
+
+  var rawLines = text
+    .split(/\r?\n/)
+    .map(function (l) {
+      return l.trim();
+    })
+    .filter(function (l) {
+      return l.length > 2;
+    });
+  return rawLines.slice(0, 500).map(function (line, i) {
+    var isErr = /denied|error|fail|ddos|mitigation|404|500|504/i.test(line);
+    var isWarn = !isErr && /warn|challenged|rate limited|\/\.env/i.test(line);
+    return {
+      id: 'PDF-' + (i + 1),
+      timestamp: new Date().toISOString(),
+      service: fileName,
+      level: isErr ? 'error' : isWarn ? 'warn' : 'info',
+      message: line,
+      isAnomaly: isErr
+    };
+  });
+}
+
 async function importExternalLogFile(file) {
   var ext = state.externalLogs;
   ext.error = '';
   try {
-    var text = await file.text();
     var parsedLogs = [];
+    if (String(file.name || '').toLowerCase().endsWith('.pdf')) {
+      var pdfText = await extractTextFromPdf(await file.arrayBuffer());
+      if (!pdfText.trim()) {
+        throw new Error('Teks tidak dapat diekstrak dari PDF ini.');
+      }
+      parsedLogs = parseVercelPdfText(pdfText, file.name);
+    } else {
+      var text = await file.text();
     var trimmed = text.trim();
     if (!trimmed) {
       throw new Error('File kosong.');
@@ -958,6 +1260,7 @@ async function importExternalLogFile(file) {
           message: line
         };
       });
+    }
     }
 
     parsedLogs = parsedLogs.map(normalizeExternalLogItem);
@@ -1137,7 +1440,7 @@ function renderExternalLogsPanelHtml() {
     (ext.live ? 'Live: Aktif (5d)' : 'Live: Mati') +
     '</button>' +
     '<label class="btn btn-compact ext-import-label" for="ext-logs-file">Impor File</label>' +
-    '<input type="file" id="ext-logs-file" accept=".json,.ndjson,.jsonl,.log,.txt" hidden>' +
+    '<input type="file" id="ext-logs-file" accept=".json,.ndjson,.jsonl,.log,.txt,.pdf" hidden>' +
     '</div>' +
     '<label class="ext-save-toggle">' +
     '<input type="checkbox" id="ext-logs-save"' + (ext.saveUrl ? ' checked' : '') + '> ' +
@@ -1295,12 +1598,112 @@ function bindExternalLogsEvents() {
   }
 }
 
+async function extractTextFromPdf(arrayBuffer) {
+  var bytes = new Uint8Array(arrayBuffer);
+  var raw = new TextDecoder('latin1').decode(bytes);
+  var chunks = [raw];
+
+  if (typeof DecompressionStream === 'function') {
+    var streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    var match;
+    while ((match = streamRe.exec(raw)) !== null) {
+      var body = match[1];
+      var buf = new Uint8Array(body.length);
+      for (var i = 0; i < body.length; i++) buf[i] = body.charCodeAt(i) & 0xff;
+      try {
+        var ds = new DecompressionStream('deflate');
+        var writer = ds.writable.getWriter();
+        writer.write(buf);
+        writer.close();
+        var decompressed = await new Response(ds.readable).text();
+        chunks.push(decompressed);
+      } catch (_e) {
+        // Abaikan stream yang bukan deflate
+      }
+    }
+  }
+
+  var lines = [];
+  chunks.forEach(function (chunk) {
+    var tjRe = /\(([^()]*)\)\s*Tj/g;
+    var m;
+    while ((m = tjRe.exec(chunk)) !== null) {
+      var txt = m[1].replace(/\\([()\\])/g, '$1').trim();
+      if (txt) lines.push(txt);
+    }
+    var arrRe = /\[([^\]]+)\]\s*TJ/g;
+    while ((m = arrRe.exec(chunk)) !== null) {
+      var parts = [];
+      var innerRe = /\(([^()]*)\)/g;
+      var im;
+      while ((im = innerRe.exec(m[1])) !== null) {
+        parts.push(im[1].replace(/\\([()\\])/g, '$1'));
+      }
+      var joined = parts.join('').trim();
+      if (joined) lines.push(joined);
+    }
+  });
+
+  return lines.join('\n');
+}
+
+function parseVercelPdfText(text, fileName) {
+  var logs = [];
+  var logRe = /(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+\d{1,2}\s+(\d{2}:\d{2}:\d{2})(?:\s*\.\d+)?\s+(\d{3})\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+([^\s\n]+)/gi;
+  var m;
+  var idx = 1;
+  while ((m = logRe.exec(text)) !== null) {
+    var status = Number(m[2]);
+    var method = m[3].toUpperCase();
+    var target = m[4];
+    var lvl = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
+    logs.push({
+      id: 'PDF-' + idx++,
+      timestamp: new Date().toISOString(),
+      service: target.split('/')[0] || fileName,
+      level: lvl,
+      statusCode: status,
+      message: method + ' ' + target,
+      isAnomaly: status >= 500
+    });
+  }
+  if (logs.length > 0) return logs;
+
+  var rawLines = text
+    .split(/\r?\n/)
+    .map(function (l) {
+      return l.trim();
+    })
+    .filter(function (l) {
+      return l.length > 2;
+    });
+  return rawLines.slice(0, 500).map(function (line, i) {
+    var isErr = /denied|error|fail|ddos|mitigation|404|500|504/i.test(line);
+    var isWarn = !isErr && /warn|challenged|rate limited|\/\.env/i.test(line);
+    return {
+      id: 'PDF-' + (i + 1),
+      timestamp: new Date().toISOString(),
+      service: fileName,
+      level: isErr ? 'error' : isWarn ? 'warn' : 'info',
+      message: line,
+      isAnomaly: isErr
+    };
+  });
+}
+
 async function importExternalLogFile(file) {
   var ext = state.externalLogs;
   ext.error = '';
   try {
-    var text = await file.text();
     var parsedLogs = [];
+    if (String(file.name || '').toLowerCase().endsWith('.pdf')) {
+      var pdfText = await extractTextFromPdf(await file.arrayBuffer());
+      if (!pdfText.trim()) {
+        throw new Error('Teks tidak dapat diekstrak dari PDF ini.');
+      }
+      parsedLogs = parseVercelPdfText(pdfText, file.name);
+    } else {
+      var text = await file.text();
     var trimmed = text.trim();
     if (!trimmed) {
       throw new Error('File kosong.');
@@ -1341,6 +1744,7 @@ async function importExternalLogFile(file) {
           message: line
         };
       });
+    }
     }
 
     parsedLogs = parsedLogs.map(normalizeExternalLogItem);
