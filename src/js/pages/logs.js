@@ -225,15 +225,19 @@ async function extractTextFromPdf(arrayBuffer) {
       var body = match[1];
       var buf = new Uint8Array(body.length);
       for (var i = 0; i < body.length; i++) buf[i] = body.charCodeAt(i) & 0xff;
-      try {
-        var ds = new DecompressionStream('deflate');
-        var writer = ds.writable.getWriter();
-        writer.write(buf);
-        writer.close();
-        var decompressed = await new Response(ds.readable).text();
-        chunks.push(decompressed);
-      } catch (_e) {
-        // Abaikan stream yang bukan deflate
+      var algos = ['deflate', 'deflate-raw'];
+      for (var a = 0; a < algos.length; a++) {
+        try {
+          var ds = new DecompressionStream(algos[a]);
+          var writer = ds.writable.getWriter();
+          writer.write(buf);
+          writer.close();
+          var decompressed = await new Response(ds.readable).text();
+          chunks.push(decompressed);
+          break;
+        } catch (_e) {
+          // Coba algoritma berikutnya
+        }
       }
     }
   }
@@ -258,6 +262,18 @@ async function extractTextFromPdf(arrayBuffer) {
       if (joined) lines.push(joined);
     }
   });
+
+  if (lines.length === 0) {
+    chunks.forEach(function (chunk) {
+      var asciiRe = /[A-Za-z0-9_./:@?-]{6,}/g;
+      var am;
+      while ((am = asciiRe.exec(chunk)) !== null) {
+        if (!/^(endobj|endstream|stream|flatedecode|mediabox|fontdescriptor)$/i.test(am[0])) {
+          lines.push(am[0]);
+        }
+      }
+    });
+  }
 
   return lines.join('\n');
 }
@@ -897,15 +913,19 @@ async function extractTextFromPdf(arrayBuffer) {
       var body = match[1];
       var buf = new Uint8Array(body.length);
       for (var i = 0; i < body.length; i++) buf[i] = body.charCodeAt(i) & 0xff;
-      try {
-        var ds = new DecompressionStream('deflate');
-        var writer = ds.writable.getWriter();
-        writer.write(buf);
-        writer.close();
-        var decompressed = await new Response(ds.readable).text();
-        chunks.push(decompressed);
-      } catch (_e) {
-        // Abaikan stream yang bukan deflate
+      var algos = ['deflate', 'deflate-raw'];
+      for (var a = 0; a < algos.length; a++) {
+        try {
+          var ds = new DecompressionStream(algos[a]);
+          var writer = ds.writable.getWriter();
+          writer.write(buf);
+          writer.close();
+          var decompressed = await new Response(ds.readable).text();
+          chunks.push(decompressed);
+          break;
+        } catch (_e) {
+          // Coba algoritma berikutnya
+        }
       }
     }
   }
@@ -930,6 +950,18 @@ async function extractTextFromPdf(arrayBuffer) {
       if (joined) lines.push(joined);
     }
   });
+
+  if (lines.length === 0) {
+    chunks.forEach(function (chunk) {
+      var asciiRe = /[A-Za-z0-9_./:@?-]{6,}/g;
+      var am;
+      while ((am = asciiRe.exec(chunk)) !== null) {
+        if (!/^(endobj|endstream|stream|flatedecode|mediabox|fontdescriptor)$/i.test(am[0])) {
+          lines.push(am[0]);
+        }
+      }
+    });
+  }
 
   return lines.join('\n');
 }
@@ -1126,15 +1158,19 @@ async function extractTextFromPdf(arrayBuffer) {
       var body = match[1];
       var buf = new Uint8Array(body.length);
       for (var i = 0; i < body.length; i++) buf[i] = body.charCodeAt(i) & 0xff;
-      try {
-        var ds = new DecompressionStream('deflate');
-        var writer = ds.writable.getWriter();
-        writer.write(buf);
-        writer.close();
-        var decompressed = await new Response(ds.readable).text();
-        chunks.push(decompressed);
-      } catch (_e) {
-        // Abaikan stream yang bukan deflate
+      var algos = ['deflate', 'deflate-raw'];
+      for (var a = 0; a < algos.length; a++) {
+        try {
+          var ds = new DecompressionStream(algos[a]);
+          var writer = ds.writable.getWriter();
+          writer.write(buf);
+          writer.close();
+          var decompressed = await new Response(ds.readable).text();
+          chunks.push(decompressed);
+          break;
+        } catch (_e) {
+          // Coba algoritma berikutnya
+        }
       }
     }
   }
@@ -1159,6 +1195,18 @@ async function extractTextFromPdf(arrayBuffer) {
       if (joined) lines.push(joined);
     }
   });
+
+  if (lines.length === 0) {
+    chunks.forEach(function (chunk) {
+      var asciiRe = /[A-Za-z0-9_./:@?-]{6,}/g;
+      var am;
+      while ((am = asciiRe.exec(chunk)) !== null) {
+        if (!/^(endobj|endstream|stream|flatedecode|mediabox|fontdescriptor)$/i.test(am[0])) {
+          lines.push(am[0]);
+        }
+      }
+    });
+  }
 
   return lines.join('\n');
 }
@@ -1610,15 +1658,19 @@ async function extractTextFromPdf(arrayBuffer) {
       var body = match[1];
       var buf = new Uint8Array(body.length);
       for (var i = 0; i < body.length; i++) buf[i] = body.charCodeAt(i) & 0xff;
-      try {
-        var ds = new DecompressionStream('deflate');
-        var writer = ds.writable.getWriter();
-        writer.write(buf);
-        writer.close();
-        var decompressed = await new Response(ds.readable).text();
-        chunks.push(decompressed);
-      } catch (_e) {
-        // Abaikan stream yang bukan deflate
+      var algos = ['deflate', 'deflate-raw'];
+      for (var a = 0; a < algos.length; a++) {
+        try {
+          var ds = new DecompressionStream(algos[a]);
+          var writer = ds.writable.getWriter();
+          writer.write(buf);
+          writer.close();
+          var decompressed = await new Response(ds.readable).text();
+          chunks.push(decompressed);
+          break;
+        } catch (_e) {
+          // Coba algoritma berikutnya
+        }
       }
     }
   }
@@ -1643,6 +1695,18 @@ async function extractTextFromPdf(arrayBuffer) {
       if (joined) lines.push(joined);
     }
   });
+
+  if (lines.length === 0) {
+    chunks.forEach(function (chunk) {
+      var asciiRe = /[A-Za-z0-9_./:@?-]{6,}/g;
+      var am;
+      while ((am = asciiRe.exec(chunk)) !== null) {
+        if (!/^(endobj|endstream|stream|flatedecode|mediabox|fontdescriptor)$/i.test(am[0])) {
+          lines.push(am[0]);
+        }
+      }
+    });
+  }
 
   return lines.join('\n');
 }
